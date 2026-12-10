@@ -1,4 +1,5 @@
-"name": "tradeintel-ai-v4",
+{
+  "name": "tradeintel-ai-v4",
   "version": "4.0.0",
   "private": true,
   "type": "module",
