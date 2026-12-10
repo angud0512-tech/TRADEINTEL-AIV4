@@ -49,6 +49,15 @@ const moduleGroups = [
 ];
 
 const instrumentData = {
+  const candles = useMemo(
+  () => buildDemoCandles(instrument, timeframe),
+  [instrument, timeframe]
+);
+
+const analysis = useMemo(
+  () => analyzeMarket(candles, "SYNTHETIC DEMO"),
+  [candles]
+);
   NIFTY: { spot: "Demo: 24,850.00", trend: "Neutral", strength: "Moderate", volatility: "Normal", rsi: "48.6", ema: "Mixed", vwap: "Near VWAP", volume: "Average" },
   BANKNIFTY: { spot: "Demo: 56,420.00", trend: "Sideways", strength: "Moderate", volatility: "High", rsi: "46.2", ema: "EMA 20 below EMA 50", vwap: "Below VWAP", volume: "Above average" },
   FINNIFTY: { spot: "Demo: 26,110.00", trend: "Neutral", strength: "Low", volatility: "Normal", rsi: "51.3", ema: "Mixed", vwap: "Near VWAP", volume: "Average" },
@@ -155,10 +164,40 @@ function App() {
         {activeTab === "Options" && <section className="panel">
           <div className="section-head"><div><h2>Options Intelligence</h2><p className="muted">{instrument} • illustrative option metrics</p></div><span className="data-tag">Demo only</span></div>
           <div className="metric-grid">
-            <Metric label="PCR" value="0.98" note="Illustrative" />
-            <Metric label="ATM IV" value="14.2%" note="Illustrative" />
-            <Metric label="Max Pain" value="Not calculated" />
-            <Metric label="OI Data" value="Unavailable" note="No exchange feed connected" />
+            <Metric
+  label="Market Trend"
+  value={analysis.status === "OK" ? analysis.market.trend : "Unavailable"}
+  note="Calculated by Market Engine"
+              <Metric label="Market Strength" value={data.strength} note="Participation estimate" />
+<Metric label="Volatility" value={data.volatility} note="Movement estimate" />
+<Metric label="Signal Status" value="No Trade" note="No confirmed setup" />
+</section>
+<section className="panel">
+<h2>Technical Snapshot</h2>
+<div className="snapshot-grid">
+<Metric label="RSI (14)" value={data.rsi} note="Illustrative" />
+<Metric label="EMA 20 / 50" value={data.ema} />
+<Metric label="VWAP" value={data.vwap} />
+<Metric label="Volume" value={data.volume} />
+</div>
+</section>
+<section className="panel ai-panel">
+<p className="eyebrow">AI EXPLANATION ENGINE</p>
+<h2>Market Explanation</h2>
+<p>{explanation}</p>
+<div className="status-row"><span className="status-dot"></span><b>No-trade check:</b> Confirmation is insufficient in this demo snapshot.</div>
+</section>
+<section className="panel">
+<div className="section-head"><div><h2>Risk Intelligence</h2><p className="muted">Educational risk checklist</p></div></div>
+<ul className="check-list">
+<li>एक trade में पहले से तय risk limit रखें।</li>
+<li>Stop-loss और position sizing को समझे बिना setup न लें।</li>
+<li>News/event और volatility की जाँच करें।</li>
+<li>Demo संकेत को वास्तविक market recommendation न मानें।</li>
+</ul>
+</section>
+</>}
+/>
           </div>
           <h3>Sample option-chain layout</h3>
           <div className="table-wrap"><table><thead><tr><th>Strike</th><th>Call OI</th><th>Put OI</th><th>IV</th></tr></thead><tbody>
