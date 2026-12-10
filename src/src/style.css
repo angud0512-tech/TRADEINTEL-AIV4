@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
 }
@@ -5,132 +6,51 @@
 body {
   margin: 0;
   font-family: Arial, sans-serif;
-  background: #0b1220;
+  background: #101827;
   color: #f1f5f9;
 }
 
-.app {
-  max-width: 1100px;
-  margin: auto;
-  padding: 20px;
-}
-
-header {
-  padding: 22px;
-  background: #172338;
-  border-radius: 16px;
-  border: 1px solid #263750;
-}
-
-.brand {
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: 1px;
-}
-
-.brand span {
-  color: #38bdf8;
-}
-
-header p,
-header small {
-  color: #a8b6ca;
-}
-
-.welcome {
-  margin: 28px 0 18px;
-}
-
-.welcome h1 {
-  font-size: 27px;
-}
-
-.welcome p {
-  color: #a8b6ca;
-}
-
-.notice {
-  padding: 14px;
-  border-radius: 10px;
-  background: #3b2b14;
-  color: #fbbf24;
-  margin-bottom: 20px;
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-}
-
-.cards article,
-.panel {
-  background: #172338;
-  border: 1px solid #263750;
-  border-radius: 14px;
+header, main {
   padding: 18px;
 }
 
-.cards small {
-  color: #9fb0c7;
+header {
+  background: #172337;
+  border-bottom: 1px solid #334155;
 }
 
-.cards h2 {
+h1 {
+  margin: 0;
   color: #38bdf8;
-  font-size: 21px;
 }
 
-.cards p,
-.panel p {
-  color: #b5c2d4;
-  line-height: 1.6;
+h2 {
+  color: #7dd3fc;
 }
 
-.panel {
-  margin-top: 20px;
-}
-
-.panel h2 {
-  font-size: 20px;
-}
-
-.modules {
+.grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
 }
 
-.module {
-  background: #202f45;
-  padding: 13px;
-  border-radius: 9px;
-  font-size: 14px;
+.card {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 16px;
 }
 
-.module span {
-  color: #38bdf8;
-  margin-right: 9px;
-  font-weight: bold;
-}
-
-footer {
-  text-align: center;
-  color: #8494aa;
-  padding: 28px 8px;
-  font-size: 12px;
+button {
+  background: #0284c7;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 16px;
 }
 
 @media (max-width: 600px) {
-  .cards,
-  .modules {
-    grid-template-columns: 1fr;
-  }
-
-  .app {
+  header, main {
     padding: 12px;
-  }
-
-  .brand {
-    font-size: 23px;
   }
 }
