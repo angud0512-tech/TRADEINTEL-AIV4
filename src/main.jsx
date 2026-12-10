@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { analyzeMarket } from "./data/marketEngine.js";
 
 const instruments = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"];
 const timeframes = ["1m", "3m", "5m", "15m", "1H", "1D"];
