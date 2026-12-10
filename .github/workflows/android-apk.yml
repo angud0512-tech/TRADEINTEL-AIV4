@@ -36,6 +36,9 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
+      - name: Test Market Engine
+        run: npm run test:engine
+
       - name: Build Web App
         run: npm run build
 
