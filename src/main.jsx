@@ -6,6 +6,41 @@ import { analyzeMarket } from "./data/marketEngine.js";
 const instruments = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"];
 const timeframes = ["1m", "3m", "5m", "15m", "1H", "1D"];
 
+const demoBasePrices = {
+  NIFTY: 24850,
+  BANKNIFTY: 56420,
+  FINNIFTY: 26110,
+  MIDCPNIFTY: 13240
+};
+
+function buildDemoCandles(instrument, timeframe) {
+  const base = demoBasePrices[instrument];
+  const candles = [];
+  const scale = timeframe === "1m" ? 1 : timeframe === "1D" ? 4 : 2;
+
+  for (let i = 0; i < 60; i++) {
+    const movement =
+      Math.sin(i * 0.55) * base * 0.0008 * scale +
+      Math.cos(i * 0.21) * base * 0.0004 * scale +
+      i * base * 0.000015;
+
+    const close = base + movement;
+    const open = i === 0 ? close - 2 : candles[i - 1].close;
+    const high = Math.max(open, close) + base * 0.0002;
+    const low = Math.min(open, close) - base * 0.0002;
+
+    candles.push({
+      open,
+      high,
+      low,
+      close,
+      volume: 1000 + ((i * 137) % 900)
+    });
+  }
+
+  return candles;
+}
+
 const moduleGroups = [
   { title: "Market Intelligence", items: ["Market Regime Detector", "Order Flow Intelligence", "Liquidity Map", "Multi-Timeframe Confluence", "Market Breadth & Sector Rotation"] },
   { title: "Options & Strategy", items: ["Options Intelligence", "Strategy Lab & Backtesting", "Performance Intelligence"] },
