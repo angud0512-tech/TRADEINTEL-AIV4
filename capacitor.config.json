@@ -1,0 +1,6 @@
+{
+  "appId": "com.tradeintel.ai",
+  "appName": "TRADEINTEL AI",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}
