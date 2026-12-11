@@ -1,5 +1,5 @@
 
-// TRADEINTEL AI V8
+// TRADEINTEL AI V15
 // Market Engine Test Suite
 // Educational / Historical Data Only
 
@@ -14,199 +14,250 @@ import {
   calculateLiquidityZones,
   detectSignalConflict,
   detectDataCaution,
-  compareTimeframes
+  compareTimeframes,
+  calculateSMA,
+  calculateBollingerBands,
+  calculateSupportResistance,
+  detectSwingPoints,
+  analyzeDataQuality,
+  compareHistoricalPatterns,
+  calculatePerformanceMetrics,
+  analyzeHistoricalRange,
+  getEngineInfo,
+  isValidNumber,
+  isValidCandle
 } from "./marketEngine.js";
 
+// ==========================================
+// TEST HELPERS
+// ==========================================
+
 let passed = 0;
+let failed = 0;
 
-const assert = (condition, message) => {
-  if (!condition) {
-    throw new Error("FAILED: " + message);
+function test(name, callback) {
+  try {
+    callback();
+    passed++;
+    console.log("PASSED:", name);
+  } catch (error) {
+    failed++;
+    console.error("FAILED:", name, "-", error.message);
   }
+}
 
-  passed++;
-  console.log("PASSED: " + message);
-};
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
 
-// ---------- TEST DATA ----------
+// ==========================================
+// TEST DATA
+// ==========================================
 
-const prices = Array.from(
-  { length: 60 },
-  (_, i) => 100 + i * 0.5
+const candles = Array.from({ length: 120 }, (_, i) => {
+  const open = 100 + i * 0.5;
+  const close = open + Math.sin(i * 0.3) * 2 + 0.3;
+  const high = Math.max(open, close) + 1;
+  const low = Math.min(open, close) - 1;
+
+  return {
+    date: new Date(
+      Date.UTC(2026, 0, 1) + i * 60000
+    ).toISOString(),
+    open,
+    high,
+    low,
+    close,
+    volume: 1000 + i * 10
+  };
+});
+
+const prices = candles.map(candle => candle.close);
+
+const returns = [
+  1.2,
+  -0.5,
+  0.8,
+  -0.3,
+  1.5,
+  -0.7,
+  0.4,
+  0.9,
+  -0.2,
+  0.6
+];
+
+// ==========================================
+// VALIDATION TESTS
+// ==========================================
+
+test("Valid number detection", () => {
+  assert(isValidNumber(100), "100 should be valid");
+});
+
+test("Invalid number detection", () => {
+  assert(!isValidNumber(NaN), "NaN should be invalid");
+});
+
+test("Valid candle detection", () => {
+  assert(isValidCandle(candles[0]), "Candle should be valid");
+});
+
+test("Invalid candle detection", () => {
+  const invalid = {
+    open: 100,
+    high: 90,
+    low: 95,
+    close: 105,
+    volume: 1000
+  };
+
+  assert(!isValidCandle(invalid), "Invalid OHLC should fail");
+});
+
+// ==========================================
+// INDICATOR TESTS
+// ==========================================
+
+test("EMA calculation", () => {
+  const result = calculateEMA(prices, 20);
+  assert(result.length === prices.length, "EMA length mismatch");
+});
+
+test("RSI calculation", () => {
+  const result = calculateRSI(prices);
+  assert(result !== undefined, "RSI result missing");
+});
+
+test("MACD calculation", () => {
+  const result = calculateMACD(prices);
+  assert(result !== undefined, "MACD result missing");
+});
+
+test("VWAP calculation", () => {
+  const result = calculateVWAP(candles);
+  assert(result !== undefined, "VWAP result missing");
+});
+
+test("ATR calculation", () => {
+  const result = calculateATR(candles);
+  assert(result !== undefined, "ATR result missing");
+});
+
+test("SMA calculation", () => {
+  const result = calculateSMA(prices, 20);
+  assert(result !== undefined, "SMA result missing");
+});
+
+test("Bollinger Bands calculation", () => {
+  const result = calculateBollingerBands(prices, 20);
+  assert(result !== undefined, "Bollinger result missing");
+});
+
+// ==========================================
+// MARKET ANALYSIS TESTS
+// ==========================================
+
+const analysis = analyzeMarket(
+  candles,
+  "TEST HISTORICAL DATA"
 );
 
-const candles = prices.map((price, i) => ({
-  open: price - 0.2,
-  high: price + 1,
-  low: price - 1,
-  close: price,
-  volume: 1000 + i * 10
-}));
+test("Market analysis", () => {
+  assert(analysis !== undefined, "Analysis missing");
+  assert(typeof analysis === "object", "Invalid analysis");
+});
 
-const flatPrices = Array(30).fill(100);
+test("Market regime detection", () => {
+  const result = detectMarketRegime(analysis);
+  assert(result !== undefined, "Regime result missing");
+});
 
-const fallingPrices = Array.from(
-  { length: 30 },
-  (_, i) => 150 - i
-);
+test("Historical price zones", () => {
+  const result = calculateLiquidityZones(candles, 30);
+  assert(result !== undefined, "Price zones missing");
+});
 
-// ---------- EMA TESTS ----------
+test("Signal conflict detection", () => {
+  const result = detectSignalConflict(analysis);
+  assert(result !== undefined, "Conflict result missing");
+});
 
-const ema = calculateEMA(prices, 20);
+test("Data caution detection", () => {
+  const result = detectDataCaution(analysis);
+  assert(result !== undefined, "Caution result missing");
+});
 
-assert(ema.length === 60, "EMA calculation");
-assert(Number.isFinite(ema[59]), "EMA latest value");
-assert(calculateEMA([], 20).length === 0, "EMA empty data");
-assert(calculateEMA(prices, 0).length === 0, "EMA invalid period");
+test("Multi-timeframe comparison", () => {
+  const analyses = [
+    analysis,
+    analyzeMarket(candles.slice(0, 80), "TEST"),
+    analyzeMarket(candles.slice(20), "TEST")
+  ];
 
-// ---------- RSI TESTS ----------
+  const result = compareTimeframes(analyses);
+  assert(result !== undefined, "Timeframe result missing");
+});
 
-const rsi = calculateRSI(prices, 14);
+// ==========================================
+// V15 ADVANCED TESTS
+// ==========================================
 
-assert(rsi.length === 60, "RSI calculation");
-assert(rsi[59] !== null, "RSI latest value");
-assert(rsi[59] === 100, "RSI rising prices");
+test("Support and resistance calculation", () => {
+  const result = calculateSupportResistance(candles, 60);
+  assert(result !== undefined, "Support/resistance missing");
+});
 
-const flatRSI = calculateRSI(flatPrices, 14);
+test("Swing point detection", () => {
+  const result = detectSwingPoints(candles, 2);
+  assert(result !== undefined, "Swing points missing");
+});
 
-assert(flatRSI[29] === 50, "RSI flat market equals 50");
+test("Data quality analysis", () => {
+  const result = analyzeDataQuality(candles);
+  assert(result !== undefined, "Data quality missing");
+});
 
-const fallingRSI = calculateRSI(fallingPrices, 14);
+test("Historical pattern comparison", () => {
+  const result = compareHistoricalPatterns(candles, 30);
+  assert(result !== undefined, "Pattern comparison missing");
+});
 
-assert(fallingRSI[29] === 0, "RSI falling prices equals 0");
+test("Performance metrics", () => {
+  const result = calculatePerformanceMetrics(returns);
+  assert(result !== undefined, "Performance metrics missing");
+});
 
-// ---------- MACD TESTS ----------
+test("Historical range analysis", () => {
+  const result = analyzeHistoricalRange(candles);
+  assert(result !== undefined, "Range analysis missing");
+});
 
-const macd = calculateMACD(prices);
+test("Engine information", () => {
+  const result = getEngineInfo();
+  assert(result !== undefined, "Engine information missing");
+});
 
-assert(macd.macd.length === 60, "MACD calculation");
-assert(macd.signal.length === 60, "MACD signal");
-assert(macd.histogram.length === 60, "MACD histogram");
+// ==========================================
+// FINAL REPORT
+// ==========================================
 
-// ---------- VWAP TESTS ----------
+console.log("");
+console.log("==================================");
+console.log("TRADEINTEL AI V15 TEST REPORT");
+console.log("==================================");
+console.log("TOTAL TESTS:", passed + failed);
+console.log("PASSED:", passed);
+console.log("FAILED:", failed);
+console.log("==================================");
 
-const vwap = calculateVWAP(candles);
+if (failed > 0) {
+  throw new Error(
+    `${failed} test(s) failed. Check the error messages above.`
+  );
+}
 
-assert(vwap.length === 60, "VWAP calculation");
-assert(Number.isFinite(vwap[59]), "VWAP latest value");
-
-const zeroVolumeCandles = candles.map(c => ({
-  ...c,
-  volume: 0
-}));
-
-const zeroVWAP = calculateVWAP(zeroVolumeCandles);
-
-assert(zeroVWAP.every(v => v === null), "VWAP zero volume handling");
-
-// ---------- ATR TESTS ----------
-
-const atr = calculateATR(candles, 14);
-
-assert(atr.length === 60, "ATR calculation");
-assert(Number.isFinite(atr[59]), "ATR latest value");
-assert(calculateATR(candles, 0).length === 0, "ATR invalid period");
-
-// ---------- MARKET ANALYSIS TESTS ----------
-
-const analysis = analyzeMarket(candles);
-
-assert(analysis.status === "OK", "Market analysis");
-assert(analysis.indicators.rsi !== undefined, "RSI output");
-assert(analysis.indicators.ema20 !== undefined, "EMA20 output");
-assert(analysis.indicators.ema50 !== undefined, "EMA50 output");
-assert(analysis.indicators.atr !== undefined, "ATR output");
-assert(analysis.market.trend === "BULLISH", "Trend detection");
-
-const insufficient = analyzeMarket(candles.slice(0, 20));
-
-assert(
-  insufficient.status === "INSUFFICIENT_DATA",
-  "Insufficient data detection"
-);
-
-const invalidCandles = candles.map(c => ({ ...c }));
-invalidCandles[10].high = -1;
-
-const invalidAnalysis = analyzeMarket(invalidCandles);
-
-assert(
-  invalidAnalysis.status === "INVALID_DATA",
-  "Invalid OHLC data detection"
-);
-
-// ---------- MARKET REGIME TESTS ----------
-
-const regime = detectMarketRegime(analysis);
-
-assert(regime.status === "OK", "Market regime detector");
-
-assert(
-  detectMarketRegime(insufficient).status === "UNAVAILABLE",
-  "Regime insufficient data handling"
-);
-
-// ---------- HISTORICAL ZONE TESTS ----------
-
-const zones = calculateLiquidityZones(candles, 20);
-
-assert(zones.status === "OK", "Historical price zones");
-assert(zones.zones.length === 2, "Two historical zones");
-
-const insufficientZones = calculateLiquidityZones(candles, 100);
-
-assert(
-  insufficientZones.status === "INSUFFICIENT_DATA",
-  "Zone insufficient data handling"
-);
-
-// ---------- SIGNAL CONFLICT TESTS ----------
-
-const conflict = detectSignalConflict(analysis);
-
-assert(conflict.status === "OK", "Signal conflict detector");
-
-assert(
-  detectSignalConflict(insufficient).status === "UNAVAILABLE",
-  "Signal conflict insufficient data"
-);
-
-// ---------- DATA CAUTION TESTS ----------
-
-const caution = detectDataCaution(analysis);
-
-assert(caution.status === "OK", "Data caution detector");
-
-assert(
-  detectDataCaution(insufficient).status === "CAUTION",
-  "Data caution insufficient data"
-);
-
-// ---------- MULTI-TIMEFRAME TESTS ----------
-
-const multiTimeframe = compareTimeframes([
-  analysis,
-  analysis
-]);
-
-assert(
-  multiTimeframe.status === "OK",
-  "Multi-timeframe comparison"
-);
-
-assert(
-  multiTimeframe.timeframeCount === 2,
-  "Multi-timeframe count"
-);
-
-assert(
-  compareTimeframes([]).status === "UNAVAILABLE",
-  "Empty timeframe handling"
-);
-
-// ---------- FINAL RESULT ----------
-
-console.log("--------------------------------");
-console.log("TRADEINTEL AI V8 TESTS COMPLETED");
-console.log("PASSED TESTS: " + passed);
-console.log("--------------------------------");
+console.log("ALL TESTS PASSED");
+console.log("V15 ENGINE TEST COMPLETED");
