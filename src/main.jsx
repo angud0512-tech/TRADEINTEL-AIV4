@@ -12,6 +12,8 @@ import {
   compareTimeframes
 } from "./data/marketEngine.js";
 
+import { parseHistoricalCSV } from "./data/csvHistory.js";
+
 const instruments = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"];
 const timeframes = ["1m", "3m", "5m", "15m", "1H", "1D"];
 
@@ -77,10 +79,10 @@ function buildDemoCandles(instrument, timeframe) {
     timeframe === "3m" ? 1.3 :
     timeframe === "5m" ? 1.6 :
     timeframe === "15m" ? 2 :
-    timeframe === "1H" ? 3 :
-    4;
+    timeframe === "1H" ? 3 : 4;
 
-  const seed = instruments.indexOf(instrument) * 0.7 +
+  const seed =
+    instruments.indexOf(instrument) * 0.7 +
     timeframes.indexOf(timeframe) * 0.2;
 
   for (let i = 0; i < 60; i++) {
@@ -92,13 +94,10 @@ function buildDemoCandles(instrument, timeframe) {
     const close = base + movement;
     const open = i === 0 ? close - 2 : candles[i - 1].close;
 
-    const high = Math.max(open, close) + base * 0.0002 * scale;
-    const low = Math.min(open, close) - base * 0.0002 * scale;
-
     candles.push({
       open,
-      high,
-      low,
+      high: Math.max(open, close) + base * 0.0002 * scale,
+      low: Math.min(open, close) - base * 0.0002 * scale,
       close,
       volume: 1000 + ((i * 137) % 900)
     });
@@ -128,14 +127,29 @@ function App() {
   const [mode, setMode] = useState("DEMO");
   const [journal, setJournal] = useState([]);
 
-  const candles = useMemo(
+  const [historical, setHistorical] = useState(null);
+  const [csvMessage, setCsvMessage] = useState("");
+  const [csvFileName, setCsvFileName] = useState("");
+
+  const demoCandles = useMemo(
     () => buildDemoCandles(instrument, timeframe),
     [instrument, timeframe]
   );
 
+  const studyReady =
+    mode === "STUDY" &&
+    historical?.status === "OK";
+
+  const candles = studyReady
+    ? historical.candles
+    : demoCandles;
+
   const analysis = useMemo(
-    () => analyzeMarket(candles, "SYNTHETIC DEMO"),
-    [candles]
+    () => analyzeMarket(
+      candles,
+      studyReady ? "IMPORTED HISTORICAL CSV" : "SYNTHETIC DEMO"
+    ),
+    [candles, studyReady]
   );
 
   const timeframeAnalyses = useMemo(
@@ -178,14 +192,49 @@ function App() {
   );
 
   const explanation = engineReady
-    ? `${instrument} ke synthetic demo data par ${market.trend} trend, ${market.strength} strength aur ${market.volatility} volatility calculate hui hai. Yeh educational analysis hai.`
-    : "Analysis ke liye paryapt demo data available nahi hai.";
+    ? `${instrument} ke ${studyReady ? "imported historical" : "synthetic demo"} data par ${market.trend} trend, ${market.strength} strength aur ${market.volatility} volatility calculate hui hai. Yeh educational analysis hai.`
+    : "Analysis ke liye paryapt valid data available nahi hai.";
+
+  async function handleCSVUpload(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setHistorical(null);
+    setCsvFileName(file.name);
+    setCsvMessage("CSV file read ho rahi hai...");
+
+    try {
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        throw new Error("Sirf CSV file upload karein.");
+      }
+
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("File size 10 MB se kam honi chahiye.");
+      }
+
+      const text = await file.text();
+      const result = parseHistoricalCSV(text);
+
+      setHistorical(result);
+      setCsvMessage(result.message);
+
+      if (result.status === "OK") {
+        setMode("STUDY");
+        setActiveTab("Historical Data");
+      }
+    } catch (error) {
+      setHistorical(null);
+      setCsvMessage(error.message || "CSV read nahi ho payi.");
+    }
+
+    event.target.value = "";
+  }
 
   function addPaperNote() {
     setJournal(prev => [
       {
         id: Date.now(),
-        text: `${instrument} • ${timeframe} • ${engineReady ? market.trend : "Unavailable"} • Demo observation`,
+        text: `${instrument} • ${timeframe} • ${engineReady ? market.trend : "Unavailable"} • ${studyReady ? "Historical Study" : "Demo"} observation`,
         time: new Date().toLocaleTimeString()
       },
       ...prev
@@ -203,13 +252,17 @@ function App() {
             Market Intelligence Workspace
           </div>
         </div>
-        <span className="demo-pill">DEMO MODE</span>
+        <span className="demo-pill">
+          {studyReady ? "STUDY MODE" : "DEMO MODE"}
+        </span>
       </header>
 
       <main>
         <section className="welcome">
           <div>
-            <p className="eyebrow">V6 FUNCTIONAL INTELLIGENCE EDITION</p>
+            <p className="eyebrow">
+              V7 HISTORICAL DATA EDITION
+            </p>
             <h1>Market Dashboard</h1>
             <p className="muted">
               बाजार को समझें, डेटा को पहचानें और risk को पहले देखें।
@@ -233,18 +286,24 @@ function App() {
         </section>
 
         <div className="notice">
-          <b>Data notice:</b> Synthetic demo data is being used.
-          Study mode is also not connected to historical data yet.
-          No live quotes or broker orders are used.
+          <b>Data notice:</b>{" "}
+          {studyReady
+            ? "Imported CSV historical data is being analyzed. Data is not live."
+            : "Synthetic demo data is being used. Historical analysis ke liye CSV import karein."}
+          {" "}No live quotes or broker orders are used.
         </div>
 
         <section className="panel">
           <div className="section-head">
             <div>
               <h2>Market Selector</h2>
-              <p className="muted">Index aur timeframe select karein</p>
+              <p className="muted">
+                Index aur timeframe select karein
+              </p>
             </div>
-            <span className="data-tag">Synthetic demo</span>
+            <span className="data-tag">
+              {studyReady ? "Imported CSV" : "Synthetic demo"}
+            </span>
           </div>
 
           <div className="instrument-row">
@@ -274,16 +333,87 @@ function App() {
           <div className="spot-line">
             <span>{instrument} indicative value</span>
             <strong>
-              Demo: {demoBasePrices[instrument].toLocaleString("en-IN", {
-                minimumFractionDigits: 2
-              })}
+              {studyReady
+                ? `CSV: ${formatValue(candles[candles.length - 1]?.close)}`
+                : `Demo: ${demoBasePrices[instrument].toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
             </strong>
-            <small>Not a live quote • {timeframe}</small>
+            <small>
+              {studyReady ? "Imported CSV • Not live" : `Not a live quote • ${timeframe}`}
+            </small>
           </div>
         </section>
 
+        <section className="panel">
+          <p className="eyebrow">V7 DATA IMPORT</p>
+          <h2>Historical CSV Import</h2>
+          <p className="muted">
+            OHLCV historical CSV file select karein.
+          </p>
+
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={handleCSVUpload}
+          />
+
+          {csvFileName && (
+            <p className="muted">
+              Selected file: {csvFileName}
+            </p>
+          )}
+
+          {csvMessage && (
+            <p><b>{csvMessage}</b></p>
+          )}
+
+          {historical && (
+            <>
+              <div className="metric-grid">
+                <Metric
+                  label="Total Rows"
+                  value={historical.totalRows}
+                />
+                <Metric
+                  label="Valid Rows"
+                  value={historical.validRows}
+                />
+                <Metric
+                  label="Invalid Rows"
+                  value={historical.errorCount}
+                />
+                <Metric
+                  label="Validation"
+                  value={historical.status}
+                />
+              </div>
+
+              {historical.errors?.length > 0 && (
+                <div>
+                  <h3>Validation Errors</h3>
+                  {historical.errors.map((error, index) => (
+                    <p key={index} className="muted">
+                      {error}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {historical.status === "OK" && (
+                <p className="muted">
+                  CSV validation successful. Study mode is ready.
+                </p>
+              )}
+            </>
+          )}
+
+          <p className="muted tiny">
+            Supported columns: Date, Open, High, Low, Close, Volume.
+            Minimum 30 valid candles. Maximum file size 10 MB.
+          </p>
+        </section>
+
         <nav className="tabs">
-          {["Overview", "Options", "Modules", "Paper Journal"].map(tab => (
+          {["Overview", "Historical Data", "Options", "Modules", "Paper Journal"].map(tab => (
             <button
               key={tab}
               className={activeTab === tab ? "active" : ""}
@@ -300,7 +430,7 @@ function App() {
               <Metric
                 label="Market Trend"
                 value={engineReady ? market.trend : "Unavailable"}
-                note="Synthetic calculation"
+                note={studyReady ? "Historical calculation" : "Synthetic calculation"}
               />
               <Metric
                 label="Market Strength"
@@ -314,7 +444,7 @@ function App() {
               <Metric
                 label="Data Status"
                 value={engineReady ? "Ready" : "Unavailable"}
-                note="Demo engine"
+                note={studyReady ? "Imported CSV" : "Demo engine"}
               />
             </section>
 
@@ -327,7 +457,7 @@ function App() {
                 <Metric label="VWAP" value={formatValue(indicators.vwap)} />
                 <Metric label="MACD" value={formatValue(indicators.macd)} />
                 <Metric label="ATR" value={formatValue(indicators.atr)} />
-                <Metric label="Volume" value="Synthetic" />
+                <Metric label="Volume" value={studyReady ? "CSV" : "Synthetic"} />
               </div>
             </section>
 
@@ -350,9 +480,8 @@ function App() {
               <p className="eyebrow">MODULE 02</p>
               <h2>Liquidity Map</h2>
               <p className="muted">
-                Historical price extremes. Actual order-book liquidity nahi.
+                Historical price extremes, actual order-book liquidity nahi.
               </p>
-
               {liquidity.status === "OK" ? (
                 <div className="metric-grid">
                   {liquidity.zones.map(zone => (
@@ -364,9 +493,7 @@ function App() {
                     />
                   ))}
                 </div>
-              ) : (
-                <p>Insufficient data</p>
-              )}
+              ) : <p>Insufficient data</p>}
             </section>
 
             <section className="panel">
@@ -386,7 +513,7 @@ function App() {
               <p className="eyebrow">MODULE 04</p>
               <h2>No-Trade / Data Caution Detector</h2>
               <p className="muted">
-                Yeh educational caution flags hain, trading instruction nahi.
+                Educational caution flags, trading instruction nahi.
               </p>
               <Metric
                 label="Caution Checks"
@@ -400,22 +527,30 @@ function App() {
             <section className="panel">
               <p className="eyebrow">MODULE 05</p>
               <h2>Multi-Timeframe Confluence</h2>
-              <Metric
-                label="Comparison"
-                value={confluence.result || "Unavailable"}
-                note={`${confluence.timeframeCount || 0} demo timeframes compared`}
-              />
-
-              <div className="module-list">
-                {timeframes.map((tf, index) => (
-                  <div className="module-item" key={tf}>
-                    <span>{tf}</span>
-                    <span>
-                      {timeframeAnalyses[index]?.market?.trend || "Unavailable"}
-                    </span>
+              {studyReady ? (
+                <p className="muted">
+                  Ek CSV file se alag timeframes verify nahi kiye ja sakte.
+                  Har timeframe ki separate historical file chahiye.
+                </p>
+              ) : (
+                <>
+                  <Metric
+                    label="Comparison"
+                    value={confluence.result || "Unavailable"}
+                    note={`${confluence.timeframeCount || 0} demo timeframes compared`}
+                  />
+                  <div className="module-list">
+                    {timeframes.map((tf, index) => (
+                      <div className="module-item" key={tf}>
+                        <span>{tf}</span>
+                        <span>
+                          {timeframeAnalyses[index]?.market?.trend || "Unavailable"}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
             </section>
 
             <section className="panel ai-panel">
@@ -423,28 +558,70 @@ function App() {
               <h2>Market Explanation</h2>
               <p>{explanation}</p>
               <p className="muted">
-                Calculations are rule-based. This is not a prediction or
-                real-market recommendation.
+                Rule-based educational analysis. Not a prediction or real-market recommendation.
               </p>
             </section>
 
             <section className="panel">
               <h2>Risk Intelligence</h2>
               <ul className="check-list">
-                <li>Demo observations ko real market data na samjhein.</li>
-                <li>Data source aur timestamp verify karein.</li>
-                <li>Conflicting indicators ko clearly identify karein.</li>
-                <li>Unverified data par decisions na banayein.</li>
+                <li>Imported historical data ko live data na samjhein.</li>
+                <li>CSV source aur date range verify karein.</li>
+                <li>Incorrect candles analysis ko affect kar sakte hain.</li>
+                <li>Historical results future performance guarantee nahi karte.</li>
               </ul>
             </section>
           </>
+        )}
+
+        {activeTab === "Historical Data" && (
+          <section className="panel">
+            <h2>Historical Analysis</h2>
+            {!studyReady ? (
+              <p className="muted">
+                Pehle valid CSV file upload karein aur Study mode select karein.
+              </p>
+            ) : (
+              <>
+                <p className="muted">
+                  Source: {csvFileName || "Imported CSV"} • Historical data only
+                </p>
+                <div className="metric-grid">
+                  <Metric label="Candles" value={candles.length} />
+                  <Metric label="First Close" value={formatValue(candles[0]?.close)} />
+                  <Metric label="Latest Close" value={formatValue(candles[candles.length - 1]?.close)} />
+                  <Metric label="Total Volume" value={candles.reduce((sum, item) => sum + item.volume, 0).toLocaleString("en-IN")} />
+                </div>
+                <h3>Latest Historical Candles</h3>
+                <div className="module-list">
+                  {candles.slice(-10).reverse().map((candle, index) => (
+                    <div className="module-item" key={index}>
+                      <span>{candle.date || `Candle ${candles.length - index}`}</span>
+                      <span>
+                        O {formatValue(candle.open)} | H {formatValue(candle.high)} | L {formatValue(candle.low)} | C {formatValue(candle.close)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <h3>Historical Indicators</h3>
+                <div className="snapshot-grid">
+                  <Metric label="RSI (14)" value={formatValue(indicators.rsi)} />
+                  <Metric label="EMA 20" value={formatValue(indicators.ema20)} />
+                  <Metric label="EMA 50" value={formatValue(indicators.ema50)} />
+                  <Metric label="VWAP" value={formatValue(indicators.vwap)} />
+                  <Metric label="MACD" value={formatValue(indicators.macd)} />
+                  <Metric label="ATR" value={formatValue(indicators.atr)} />
+                </div>
+              </>
+            )}
+          </section>
         )}
 
         {activeTab === "Options" && (
           <section className="panel">
             <h2>Options Intelligence</h2>
             <p className="muted">
-              {instrument} • No authorized options data feed connected
+              No authorized options data feed connected.
             </p>
             <div className="metric-grid">
               <Metric label="PCR" value="Unavailable" />
@@ -454,8 +631,7 @@ function App() {
               <Metric label="Greeks" value="Unavailable" />
             </div>
             <p className="muted tiny">
-              Real OI, IV, PCR, Greeks aur option chain ke liye authorized
-              data provider required hai. No fabricated option metrics.
+              No fabricated option metrics.
             </p>
           </section>
         )}
@@ -484,8 +660,7 @@ function App() {
               </section>
             ))}
             <p className="muted tiny">
-              Functional Demo ka matlab synthetic data par calculation.
-              Historical validation aur live provider integration abhi baaki hain.
+              Historical CSV analysis is now available. Other modules remain in development.
             </p>
           </div>
         )}
@@ -495,7 +670,9 @@ function App() {
             <div className="section-head">
               <div>
                 <h2>Paper Journal</h2>
-                <p className="muted">Demo observations save karein</p>
+                <p className="muted">
+                  Educational observations save karein
+                </p>
               </div>
               <button className="primary-btn" onClick={addPaperNote}>
                 Save observation
@@ -518,9 +695,9 @@ function App() {
         )}
 
         <footer>
-          <b>TRADEINTEL AI • V6 Educational Build</b>
+          <b>TRADEINTEL AI • V7 Educational Build</b>
           <span>
-            Synthetic demo only • No live data • No broker execution
+            Historical CSV + Synthetic Demo • No live data • No broker execution
           </span>
         </footer>
       </main>
