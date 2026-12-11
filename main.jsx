@@ -592,6 +592,7 @@ function App() {
                   <Metric label="Latest Close" value={formatValue(candles[candles.length - 1]?.close)} />
                   <Metric label="Total Volume" value={candles.reduce((sum, item) => sum + item.volume, 0).toLocaleString("en-IN")} />
                 </div>
+                <HistoricalChart candles={candles} />
                 <h3>Latest Historical Candles</h3>
                 <div className="module-list">
                   {candles.slice(-10).reverse().map((candle, index) => (
