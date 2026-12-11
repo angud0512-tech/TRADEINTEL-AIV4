@@ -1,21 +1,21 @@
 
-// TRADEINTEL AI V8
-// Educational Market Intelligence Engine
-// Historical / Synthetic Study Only.
+// TRADEINTEL AI V15
+// Advanced Historical Market Intelligence Engine
+// Educational / Historical / Synthetic Data Only
 // No live market data, broker connection, or order execution.
 
-// ---------- DATA VALIDATION ----------
+// ==================================================
+// 1. DATA VALIDATION
+// ==================================================
 
-function isValidNumber(value) {
-  return Number.isFinite(Number(value));
+export function isValidNumber(value) {
+  return value !== null &&
+    value !== undefined &&
+    value !== "" &&
+    Number.isFinite(Number(value));
 }
 
-function cleanValues(values = []) {
-  if (!Array.isArray(values)) return [];
-  return values.map(Number);
-}
-
-function isValidCandle(candle) {
+export function isValidCandle(candle) {
   if (!candle || typeof candle !== "object") return false;
 
   const { open, high, low, close, volume } = candle;
@@ -31,20 +31,28 @@ function isValidCandle(candle) {
   const h = Number(high);
   const l = Number(low);
   const c = Number(close);
-  const v = volume == null ? 0 : Number(volume);
+  const v = volume == null || volume === "" ? 0 : Number(volume);
 
   return (
     o > 0 &&
     h > 0 &&
     l > 0 &&
     c > 0 &&
+    Number.isFinite(v) &&
     v >= 0 &&
     h >= Math.max(o, l, c) &&
     l <= Math.min(o, h, c)
   );
 }
 
-// ---------- EMA ----------
+function cleanValues(values = []) {
+  if (!Array.isArray(values)) return [];
+  return values.map(Number);
+}
+
+// ==================================================
+// 2. EMA
+// ==================================================
 
 export function calculateEMA(values = [], period = 20) {
   const data = cleanValues(values);
@@ -67,7 +75,31 @@ export function calculateEMA(values = [], period = 20) {
   });
 }
 
-// ---------- RSI ----------
+// ==================================================
+// 3. SMA
+// ==================================================
+
+export function calculateSMA(values = [], period = 20) {
+  const data = cleanValues(values);
+
+  if (
+    !Number.isInteger(period) ||
+    period < 1 ||
+    data.length < period ||
+    !data.every(Number.isFinite)
+  ) return [];
+
+  return data.map((_, index) => {
+    if (index < period - 1) return null;
+
+    const slice = data.slice(index - period + 1, index + 1);
+    return slice.reduce((sum, value) => sum + value, 0) / period;
+  });
+}
+
+// ==================================================
+// 4. RSI
+// ==================================================
 
 export function calculateRSI(values = [], period = 14) {
   const data = cleanValues(values);
@@ -123,7 +155,9 @@ export function calculateRSI(values = [], period = 14) {
   return result;
 }
 
-// ---------- MACD ----------
+// ==================================================
+// 5. MACD
+// ==================================================
 
 export function calculateMACD(values = []) {
   const data = cleanValues(values);
@@ -149,7 +183,9 @@ export function calculateMACD(values = []) {
   };
 }
 
-// ---------- VWAP ----------
+// ==================================================
+// 6. VWAP
+// ==================================================
 
 export function calculateVWAP(candles = []) {
   if (!Array.isArray(candles)) return [];
@@ -160,10 +196,11 @@ export function calculateVWAP(candles = []) {
   return candles.map(candle => {
     if (!isValidCandle(candle)) return null;
 
-    const typicalPrice =
-      (Number(candle.high) +
-       Number(candle.low) +
-       Number(candle.close)) / 3;
+    const typicalPrice = (
+      Number(candle.high) +
+      Number(candle.low) +
+      Number(candle.close)
+    ) / 3;
 
     const volume = Number(candle.volume) || 0;
 
@@ -176,7 +213,9 @@ export function calculateVWAP(candles = []) {
   });
 }
 
-// ---------- ATR ----------
+// ==================================================
+// 7. ATR
+// ==================================================
 
 export function calculateATR(candles = [], period = 14) {
   if (
@@ -188,13 +227,12 @@ export function calculateATR(candles = [], period = 14) {
   ) return [];
 
   const ranges = candles.map((candle, i) => {
-    if (i === 0) {
-      return Number(candle.high) - Number(candle.low);
-    }
-
-    const previousClose = Number(candles[i - 1].close);
     const high = Number(candle.high);
     const low = Number(candle.low);
+
+    if (i === 0) return high - low;
+
+    const previousClose = Number(candles[i - 1].close);
 
     return Math.max(
       high - low,
@@ -206,7 +244,55 @@ export function calculateATR(candles = [], period = 14) {
   return calculateEMA(ranges, period);
 }
 
-// ---------- MARKET ANALYSIS ----------
+// ==================================================
+// 8. BOLLINGER BANDS
+// ==================================================
+
+export function calculateBollingerBands(values = [], period = 20, multiplier = 2) {
+  const data = cleanValues(values);
+
+  if (
+    !Number.isInteger(period) ||
+    period < 2 ||
+    !Number.isFinite(multiplier) ||
+    multiplier <= 0 ||
+    data.length < period ||
+    !data.every(Number.isFinite)
+  ) {
+    return { upper: [], middle: [], lower: [] };
+  }
+
+  const middle = calculateSMA(data, period);
+  const upper = [];
+  const lower = [];
+
+  data.forEach((_, index) => {
+    if (middle[index] === null) {
+      upper.push(null);
+      lower.push(null);
+      return;
+    }
+
+    const slice = data.slice(index - period + 1, index + 1);
+    const mean = middle[index];
+
+    const variance = slice.reduce(
+      (sum, value) => sum + Math.pow(value - mean, 2),
+      0
+    ) / period;
+
+    const deviation = Math.sqrt(variance);
+
+    upper.push(mean + multiplier * deviation);
+    lower.push(mean - multiplier * deviation);
+  });
+
+  return { upper, middle, lower };
+}
+
+// ==================================================
+// 9. MARKET ANALYSIS
+// ==================================================
 
 export function analyzeMarket(candles = [], source = "DEMO") {
   if (!Array.isArray(candles) || candles.length < 30) {
@@ -220,7 +306,7 @@ export function analyzeMarket(candles = [], source = "DEMO") {
   if (!candles.every(isValidCandle)) {
     return {
       status: "INVALID_DATA",
-      message: "One or more candles contain invalid OHLCV values.",
+      message: "Invalid OHLCV values detected.",
       source
     };
   }
@@ -233,11 +319,12 @@ export function analyzeMarket(candles = [], source = "DEMO") {
   const macd = calculateMACD(closes);
   const vwap = calculateVWAP(candles);
   const atr = calculateATR(candles, 14);
+  const bands = calculateBollingerBands(closes);
 
   const last = closes.length - 1;
   const price = closes[last];
 
-  const latestRSI = rsi[rsi.length - 1];
+  const latestRSI = rsi[last];
   const latestVWAP = vwap[last];
   const latestATR = atr[last];
   const latestMACD = macd.histogram[last];
@@ -281,15 +368,14 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     strength = "STRONG";
   }
 
-  const volatility = latestATR > 0
-    ? "MEASURED"
-    : "UNKNOWN";
+  const volatility = latestATR > 0 ? "MEASURED" : "UNKNOWN";
 
   return {
     status: "OK",
     source,
     timestamp: new Date().toISOString(),
     price,
+
     indicators: {
       ema20: ema20[last],
       ema50: ema50[last],
@@ -298,19 +384,25 @@ export function analyzeMarket(candles = [], source = "DEMO") {
       macdSignal: macd.signal[last],
       macdHistogram: latestMACD,
       vwap: latestVWAP,
-      atr: latestATR
+      atr: latestATR,
+      bollingerUpper: bands.upper[last],
+      bollingerMiddle: bands.middle[last],
+      bollingerLower: bands.lower[last]
     },
+
     market: {
       trend,
       strength,
       volatility
     },
-    disclaimer:
-      "Educational analysis only. Not a trading signal."
+
+    disclaimer: "Educational analysis only. Not a trading signal."
   };
 }
 
-// ---------- 1. MARKET REGIME ----------
+// ==================================================
+// 10. MARKET REGIME
+// ==================================================
 
 export function detectMarketRegime(analysis) {
   if (analysis?.status !== "OK") {
@@ -343,7 +435,9 @@ export function detectMarketRegime(analysis) {
   };
 }
 
-// ---------- 2. HISTORICAL PRICE ZONES ----------
+// ==================================================
+// 11. HISTORICAL PRICE ZONES
+// ==================================================
 
 export function calculateLiquidityZones(candles = [], lookback = 20) {
   if (
@@ -383,7 +477,129 @@ export function calculateLiquidityZones(candles = [], lookback = 20) {
   };
 }
 
-// ---------- 3. SIGNAL CONFLICT ----------
+// ==================================================
+// 12. SUPPORT AND RESISTANCE
+// ==================================================
+
+export function calculateSupportResistance(candles = [], lookback = 60) {
+  if (
+    !Array.isArray(candles) ||
+    !Number.isInteger(lookback) ||
+    lookback < 5 ||
+    candles.length < lookback ||
+    !candles.every(isValidCandle)
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      support: [],
+      resistance: []
+    };
+  }
+
+  const recent = candles.slice(-lookback);
+  const supports = [];
+  const resistances = [];
+
+  for (let i = 2; i < recent.length - 2; i++) {
+    const low = Number(recent[i].low);
+    const high = Number(recent[i].high);
+
+    const isSwingLow =
+      low < Number(recent[i - 1].low) &&
+      low < Number(recent[i - 2].low) &&
+      low < Number(recent[i + 1].low) &&
+      low < Number(recent[i + 2].low);
+
+    const isSwingHigh =
+      high > Number(recent[i - 1].high) &&
+      high > Number(recent[i - 2].high) &&
+      high > Number(recent[i + 1].high) &&
+      high > Number(recent[i + 2].high);
+
+    if (isSwingLow) supports.push(low);
+    if (isSwingHigh) resistances.push(high);
+  }
+
+  const currentPrice = Number(recent[recent.length - 1].close);
+
+  return {
+    status: "OK",
+    currentPrice,
+    support: [...new Set(supports)]
+      .filter(value => value < currentPrice)
+      .sort((a, b) => b - a)
+      .slice(0, 5),
+    resistance: [...new Set(resistances)]
+      .filter(value => value > currentPrice)
+      .sort((a, b) => a - b)
+      .slice(0, 5),
+    explanation:
+      "Levels are calculated from historical swing points, not guaranteed price barriers."
+  };
+}
+
+// ==================================================
+// 13. SWING POINTS
+// ==================================================
+
+export function detectSwingPoints(candles = [], strength = 2) {
+  if (
+    !Array.isArray(candles) ||
+    !Number.isInteger(strength) ||
+    strength < 1 ||
+    candles.length < strength * 2 + 1 ||
+    !candles.every(isValidCandle)
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      points: []
+    };
+  }
+
+  const points = [];
+
+  for (let i = strength; i < candles.length - strength; i++) {
+    const current = candles[i];
+
+    const high = Number(current.high);
+    const low = Number(current.low);
+
+    const left = candles.slice(i - strength, i);
+    const right = candles.slice(i + 1, i + strength + 1);
+
+    if (
+      left.every(c => high > Number(c.high)) &&
+      right.every(c => high > Number(c.high))
+    ) {
+      points.push({
+        index: i,
+        type: "SWING HIGH",
+        price: high
+      });
+    }
+
+    if (
+      left.every(c => low < Number(c.low)) &&
+      right.every(c => low < Number(c.low))
+    ) {
+      points.push({
+        index: i,
+        type: "SWING LOW",
+        price: low
+      });
+    }
+  }
+
+  return {
+    status: "OK",
+    points,
+    count: points.length
+  };
+}
+
+// ==================================================
+// 14. SIGNAL CONFLICT
+// ==================================================
 
 export function detectSignalConflict(analysis) {
   if (analysis?.status !== "OK") {
@@ -397,7 +613,6 @@ export function detectSignalConflict(analysis) {
 
   if (
     !Number.isFinite(price) ||
-    !Number.isFinite(indicators?.vwap) ||
     !Number.isFinite(indicators?.ema20) ||
     !Number.isFinite(indicators?.ema50) ||
     !Number.isFinite(indicators?.macdHistogram)
@@ -455,12 +670,13 @@ export function detectSignalConflict(analysis) {
     result,
     observations,
     marketTrend: market.trend,
-    explanation:
-      "Indicator agreement is descriptive, not predictive."
+    explanation: "Indicator agreement is descriptive, not predictive."
   };
 }
 
-// ---------- 4. DATA CAUTION ----------
+// ==================================================
+// 15. DATA CAUTION
+// ==================================================
 
 export function detectDataCaution(analysis) {
   if (analysis?.status !== "OK") {
@@ -489,8 +705,10 @@ export function detectDataCaution(analysis) {
     reasons.push("Volatility measurement unavailable");
   }
 
-  if (indicators.vwap === null ||
-      !Number.isFinite(indicators.vwap)) {
+  if (
+    indicators.vwap === null ||
+    !Number.isFinite(indicators.vwap)
+  ) {
     reasons.push("VWAP unavailable");
   }
 
@@ -502,12 +720,61 @@ export function detectDataCaution(analysis) {
     status: "OK",
     cautionCount: reasons.length,
     reasons,
-    disclaimer:
-      "Educational data-quality check, not a trading decision."
+    disclaimer: "Educational data-quality check only."
   };
 }
 
-// ---------- 5. MULTI-TIMEFRAME COMPARISON ----------
+// ==================================================
+// 16. ADVANCED DATA QUALITY
+// ==================================================
+
+export function analyzeDataQuality(candles = []) {
+  if (!Array.isArray(candles)) {
+    return {
+      status: "INVALID",
+      total: 0,
+      valid: 0,
+      invalid: 0,
+      warnings: ["Input must be an array."]
+    };
+  }
+
+  const warnings = [];
+  const invalidIndexes = [];
+
+  candles.forEach((candle, index) => {
+    if (!isValidCandle(candle)) {
+      invalidIndexes.push(index);
+    }
+  });
+
+  if (candles.length < 30) {
+    warnings.push("Fewer than 30 candles supplied.");
+  }
+
+  if (invalidIndexes.length) {
+    warnings.push("Invalid OHLCV candles detected.");
+  }
+
+  const valid = candles.length - invalidIndexes.length;
+
+  return {
+    status: invalidIndexes.length ? "WARNING" : "OK",
+    total: candles.length,
+    valid,
+    invalid: invalidIndexes.length,
+    invalidIndexes: invalidIndexes.slice(0, 20),
+    warnings,
+    qualityPercent: candles.length
+      ? Number((valid / candles.length * 100).toFixed(2))
+      : 0,
+    disclaimer: "Data quality does not establish market predictability."
+  };
+}
+
+// ==================================================
+// 17. MULTI-TIMEFRAME COMPARISON
+// ==================================================
 
 export function compareTimeframes(analyses = []) {
   if (!Array.isArray(analyses)) {
@@ -541,7 +808,211 @@ export function compareTimeframes(analyses = []) {
     result: uniqueTrends.length === 1
       ? "TIMEFRAMES SHOW THE SAME TREND LABEL"
       : "TIMEFRAMES SHOW MIXED TREND LABELS",
+    explanation: "Comparative educational summary. Not a forecast."
+  };
+}
+
+// ==================================================
+// 18. HISTORICAL PATTERN COMPARISON
+// ==================================================
+
+export function compareHistoricalPatterns(candles = [], lookback = 20) {
+  if (
+    !Array.isArray(candles) ||
+    !Number.isInteger(lookback) ||
+    lookback < 2 ||
+    candles.length < lookback + 1 ||
+    !candles.every(isValidCandle)
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      comparisons: []
+    };
+  }
+
+  const comparisons = [];
+
+  for (let i = candles.length - lookback; i < candles.length - 1; i++) {
+    const current = candles[i];
+    const next = candles[i + 1];
+
+    const currentRange =
+      Number(current.high) - Number(current.low);
+
+    const nextRange =
+      Number(next.high) - Number(next.low);
+
+    if (currentRange <= 0) continue;
+
+    const body = Math.abs(
+      Number(current.close) - Number(current.open)
+    );
+
+    const bodyRatio = body / currentRange;
+
+    comparisons.push({
+      index: i,
+      bodyRatio: Number(bodyRatio.toFixed(3)),
+      range: currentRange,
+      nextCandleRange: nextRange,
+      nextCloseChange: Number(
+        (Number(next.close) - Number(current.close)).toFixed(4)
+      )
+    });
+  }
+
+  return {
+    status: "OK",
+    comparisons,
+    count: comparisons.length,
     explanation:
-      "Comparative educational summary. Not a forecast."
+      "Historical candle comparisons describe past observations only."
+  };
+}
+
+// ==================================================
+// 19. PERFORMANCE METRICS
+// ==================================================
+
+export function calculatePerformanceMetrics(returns = []) {
+  if (
+    !Array.isArray(returns) ||
+    !returns.length ||
+    !returns.every(Number.isFinite)
+  ) {
+    return {
+      status: "INVALID_DATA",
+      message: "Provide a non-empty array of finite historical returns."
+    };
+  }
+
+  const total = returns.length;
+  const positive = returns.filter(value => value > 0).length;
+  const negative = returns.filter(value => value < 0).length;
+  const flat = total - positive - negative;
+
+  const sum = returns.reduce((a, b) => a + b, 0);
+  const average = sum / total;
+
+  const grossPositive = returns
+    .filter(value => value > 0)
+    .reduce((a, b) => a + b, 0);
+
+  const grossNegative = Math.abs(
+    returns
+      .filter(value => value < 0)
+      .reduce((a, b) => a + b, 0)
+  );
+
+  let equity = 100;
+  let peak = 100;
+  let maxDrawdown = 0;
+
+  returns.forEach(value => {
+    equity *= 1 + value / 100;
+    peak = Math.max(peak, equity);
+
+    const drawdown = peak > 0
+      ? (peak - equity) / peak * 100
+      : 0;
+
+    maxDrawdown = Math.max(maxDrawdown, drawdown);
+  });
+
+  return {
+    status: "OK",
+    sampleCount: total,
+    positiveCount: positive,
+    negativeCount: negative,
+    flatCount: flat,
+    averageReturn: Number(average.toFixed(4)),
+    cumulativeReturn: Number((equity - 100).toFixed(4)),
+    positivePercentage: Number((positive / total * 100).toFixed(2)),
+    negativePercentage: Number((negative / total * 100).toFixed(2)),
+    grossPositive: Number(grossPositive.toFixed(4)),
+    grossNegative: Number(grossNegative.toFixed(4)),
+    profitFactor: grossNegative > 0
+      ? Number((grossPositive / grossNegative).toFixed(4))
+      : grossPositive > 0 ? null : 0,
+    maxDrawdown: Number(maxDrawdown.toFixed(4)),
+    disclaimer:
+      "Historical return statistics are not a forecast or a promise of future results."
+  };
+}
+
+// ==================================================
+// 20. HISTORICAL RANGE STUDY
+// ==================================================
+
+export function analyzeHistoricalRange(candles = []) {
+  if (
+    !Array.isArray(candles) ||
+    candles.length < 2 ||
+    !candles.every(isValidCandle)
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA"
+    };
+  }
+
+  const highs = candles.map(c => Number(c.high));
+  const lows = candles.map(c => Number(c.low));
+  const closes = candles.map(c => Number(c.close));
+
+  const highest = Math.max(...highs);
+  const lowest = Math.min(...lows);
+  const firstClose = closes[0];
+  const lastClose = closes[closes.length - 1];
+
+  const change = firstClose !== 0
+    ? ((lastClose - firstClose) / firstClose) * 100
+    : 0;
+
+  return {
+    status: "OK",
+    candleCount: candles.length,
+    highest,
+    lowest,
+    firstClose,
+    lastClose,
+    absoluteRange: highest - lowest,
+    historicalChangePercent: Number(change.toFixed(4)),
+    disclaimer: "This summarizes the supplied historical sample only."
+  };
+}
+
+// ==================================================
+// 21. ENGINE INFORMATION
+// ==================================================
+
+export function getEngineInfo() {
+  return {
+    name: "TRADEINTEL AI",
+    version: "V15",
+    mode: "EDUCATIONAL HISTORICAL STUDY",
+    liveData: false,
+    brokerConnection: false,
+    orderExecution: false,
+    modules: [
+      "EMA",
+      "SMA",
+      "RSI",
+      "MACD",
+      "VWAP",
+      "ATR",
+      "Bollinger Bands",
+      "Market Regime",
+      "Historical Price Zones",
+      "Support and Resistance",
+      "Swing Points",
+      "Signal Conflict",
+      "Data Quality",
+      "Multi-Timeframe Comparison",
+      "Historical Pattern Comparison",
+      "Performance Metrics",
+      "Historical Range Study"
+    ],
+    disclaimer:
+      "No live market data, trading signals, investment advice, or order execution."
   };
 }
