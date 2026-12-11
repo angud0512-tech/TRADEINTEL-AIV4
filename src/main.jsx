@@ -356,7 +356,6 @@ function App() {
 
             <HistoricalChart candles={candles} />
           </>
-        )}
 
         {activeTab === "Historical Study" && (
           <>
