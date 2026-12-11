@@ -13,7 +13,7 @@ import {
 } from "./data/marketEngine.js";
 
 import { parseHistoricalCSV } from "./data/csvHistory.js";
-
+import HistoricalChart from "./HistoricalChart.jsx";
 const instruments = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"];
 const timeframes = ["1m", "3m", "5m", "15m", "1H", "1D"];
 
