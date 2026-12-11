@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:engine": "node src/data/marketEngine.test.js",
-    "test:csv": "node src/data/csvHistory.test.js"
+    "test:csv": "node src/data/csvHistory.test.js",
+    "test:patterns": "node src/data/patternEngine.test.js"
   },
   "dependencies": {
     "react": "19.0.0",
