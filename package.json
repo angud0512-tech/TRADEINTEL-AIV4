@@ -8,7 +8,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "test:engine": "node src/data/marketEngine.test.js"
+    "test:engine": "node src/data/marketEngine.test.js",
+    "test:csv": "node src/data/csvHistory.test.js"
   },
   "dependencies": {
     "react": "19.0.0",
