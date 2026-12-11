@@ -42,6 +42,9 @@ jobs:
       - name: Test CSV History
         run: npm run test:csv
 
+      - name: Test Pattern Engine
+        run: npm run test:patterns
+
       - name: Build Web App
         run: npm run build
 
