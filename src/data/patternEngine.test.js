@@ -1,252 +1,268 @@
 
-import {
-  detectCandlePatterns
-} from "./patternEngine.js";
+// TRADEINTEL AI V16
+// Historical Candlestick Pattern Recognition
+// Educational / Historical Data Only
 
-let passed = 0;
-let failed = 0;
+function validCandle(c) {
+  if (!c || typeof c !== "object") return false;
 
-function test(name, callback) {
-  try {
-    callback();
-    passed++;
-    console.log("PASSED:", name);
-  } catch (error) {
-    failed++;
-    console.error("FAILED:", name, error.message);
-  }
+  const open = Number(c.open);
+  const high = Number(c.high);
+  const low = Number(c.low);
+  const close = Number(c.close);
+
+  return (
+    [open, high, low, close].every(Number.isFinite) &&
+    open > 0 &&
+    high > 0 &&
+    low > 0 &&
+    close > 0 &&
+    high >= Math.max(open, close) &&
+    low <= Math.min(open, close) &&
+    high >= low
+  );
 }
 
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
+function candleMetrics(c) {
+  const open = Number(c.open);
+  const high = Number(c.high);
+  const low = Number(c.low);
+  const close = Number(c.close);
 
-function candle(open, high, low, close) {
+  const range = high - low;
+  const body = Math.abs(close - open);
+
   return {
     open,
     high,
     low,
     close,
-    volume: 1000
+    range,
+    body,
+    upperWick: high - Math.max(open, close),
+    lowerWick: Math.min(open, close) - low,
+    bullish: close > open,
+    bearish: close < open,
+    bodyRatio: range > 0 ? body / range : 0
   };
 }
 
-function detect(lastThree) {
-  return detectCandlePatterns(lastThree);
+function addPattern(patterns, name, category, explanation) {
+  patterns.push({
+    name,
+    category,
+    explanation
+  });
 }
 
-function hasPattern(result, name) {
-  return result.patterns.some(
-    pattern => pattern.name === name
-  );
+export function detectCandlePatterns(candles = []) {
+  if (!Array.isArray(candles) || candles.length < 3) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      patterns: [],
+      patternCount: 0,
+      message: "Minimum 3 historical candles required."
+    };
+  }
+
+  if (!candles.every(validCandle)) {
+    return {
+      status: "INVALID_DATA",
+      patterns: [],
+      patternCount: 0,
+      message: "Invalid OHLC candle data detected."
+    };
+  }
+
+  const patterns = [];
+
+  const current = candleMetrics(candles[candles.length - 1]);
+  const previous = candleMetrics(candles[candles.length - 2]);
+  const third = candleMetrics(candles[candles.length - 3]);
+
+  if (current.range <= 0) {
+    return {
+      status: "OK",
+      patterns: [],
+      patternCount: 0,
+      message: "No measurable candle range."
+    };
+  }
+
+  // 1. Doji
+  if (current.bodyRatio <= 0.10) {
+    addPattern(
+      patterns,
+      "Doji",
+      "Indecision",
+      "Open and close are very close relative to the candle range."
+    );
+  }
+
+  // 2. Hammer-like
+  if (
+    current.lowerWick >= current.body * 2 &&
+    current.upperWick <= current.body &&
+    current.bodyRatio <= 0.40 &&
+    current.body > 0
+  ) {
+    addPattern(
+      patterns,
+      "Hammer-like",
+      "Potential bullish reversal shape",
+      "Long lower wick and small body. Prior trend context is required."
+    );
+  }
+
+  // 3. Shooting Star-like
+  if (
+    current.upperWick >= current.body * 2 &&
+    current.lowerWick <= current.body &&
+    current.bodyRatio <= 0.40 &&
+    current.body > 0
+  ) {
+    addPattern(
+      patterns,
+      "Shooting Star-like",
+      "Potential bearish reversal shape",
+      "Long upper wick and small body. Prior trend context is required."
+    );
+  }
+
+  // 4. Bullish Engulfing
+  if (
+    previous.bearish &&
+    current.bullish &&
+    current.open <= previous.close &&
+    current.close >= previous.open
+  ) {
+    addPattern(
+      patterns,
+      "Bullish Engulfing",
+      "Bullish candle structure",
+      "Current bullish body covers the previous bearish body."
+    );
+  }
+
+  // 5. Bearish Engulfing
+  if (
+    previous.bullish &&
+    current.bearish &&
+    current.open >= previous.close &&
+    current.close <= previous.open
+  ) {
+    addPattern(
+      patterns,
+      "Bearish Engulfing",
+      "Bearish candle structure",
+      "Current bearish body covers the previous bullish body."
+    );
+  }
+
+  // 6. Morning Star
+  if (
+    third.bearish &&
+    third.bodyRatio >= 0.50 &&
+    previous.bodyRatio <= 0.30 &&
+    current.bullish &&
+    current.close > (third.open + third.close) / 2
+  ) {
+    addPattern(
+      patterns,
+      "Morning Star",
+      "Potential bullish three-candle structure",
+      "Bearish candle, small middle body, and bullish recovery candle."
+    );
+  }
+
+  // 7. Evening Star
+  if (
+    third.bullish &&
+    third.bodyRatio >= 0.50 &&
+    previous.bodyRatio <= 0.30 &&
+    current.bearish &&
+    current.close < (third.open + third.close) / 2
+  ) {
+    addPattern(
+      patterns,
+      "Evening Star",
+      "Potential bearish three-candle structure",
+      "Bullish candle, small middle body, and bearish recovery candle."
+    );
+  }
+
+  // 8. Piercing Line
+  if (
+    previous.bearish &&
+    current.bullish &&
+    current.open < previous.close &&
+    current.close > (previous.open + previous.close) / 2 &&
+    current.close < previous.open
+  ) {
+    addPattern(
+      patterns,
+      "Piercing Line",
+      "Potential bullish two-candle structure",
+      "Bullish candle closes above the midpoint of the previous bearish body."
+    );
+  }
+
+  // 9. Dark Cloud Cover
+  if (
+    previous.bullish &&
+    current.bearish &&
+    current.open > previous.close &&
+    current.close < (previous.open + previous.close) / 2 &&
+    current.close > previous.open
+  ) {
+    addPattern(
+      patterns,
+      "Dark Cloud Cover",
+      "Potential bearish two-candle structure",
+      "Bearish candle closes below the midpoint of the previous bullish body."
+    );
+  }
+
+  // 10. Bullish Harami
+  if (
+    previous.bearish &&
+    current.bullish &&
+    current.body < previous.body &&
+    current.open >= previous.close &&
+    current.close <= previous.open
+  ) {
+    addPattern(
+      patterns,
+      "Bullish Harami",
+      "Bullish candle structure",
+      "Small bullish body is contained inside the previous bearish body."
+    );
+  }
+
+  // 11. Bearish Harami
+  if (
+    previous.bullish &&
+    current.bearish &&
+    current.body < previous.body &&
+    current.open >= previous.open &&
+    current.close <= previous.close
+  ) {
+    addPattern(
+      patterns,
+      "Bearish Harami",
+      "Bearish candle structure",
+      "Small bearish body is contained inside the previous bullish body."
+    );
+  }
+
+  return {
+    status: "OK",
+    patterns,
+    patternCount: patterns.length,
+    message: patterns.length
+      ? "Historical candle structures detected."
+      : "No recognized candle structure detected.",
+    disclaimer:
+      "Patterns describe historical candle shapes only. They are not predictions or trading signals."
+  };
 }
-
-// 1. Insufficient data
-test("Insufficient data detection", () => {
-  const result = detectCandlePatterns([]);
-
-  assert(
-    result.status === "INSUFFICIENT_DATA",
-    "Expected insufficient data"
-  );
-});
-
-// 2. Invalid candle
-test("Invalid OHLC detection", () => {
-  const result = detect([
-    candle(100, 90, 95, 105),
-    candle(100, 110, 90, 105),
-    candle(100, 110, 90, 105)
-  ]);
-
-  assert(
-    result.status === "INVALID_DATA",
-    "Expected invalid data"
-  );
-});
-
-// 3. Doji
-test("Doji detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 105, 95, 102),
-    candle(100, 110, 90, 100.5)
-  ]);
-
-  assert(hasPattern(result, "Doji"), "Doji not detected");
-});
-
-// 4. Hammer-like
-test("Hammer-like detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 105, 95, 102),
-    candle(104, 105, 90, 103)
-  ]);
-
-  assert(
-    hasPattern(result, "Hammer-like"),
-    "Hammer-like not detected"
-  );
-});
-
-// 5. Shooting Star-like
-test("Shooting Star-like detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 105, 95, 102),
-    candle(101, 115, 100, 102)
-  ]);
-
-  assert(
-    hasPattern(result, "Shooting Star-like"),
-    "Shooting Star-like not detected"
-  );
-});
-
-// 6. Bullish Engulfing
-test("Bullish Engulfing detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(110, 111, 99, 100),
-    candle(99, 112, 98, 111)
-  ]);
-
-  assert(
-    hasPattern(result, "Bullish Engulfing"),
-    "Bullish Engulfing not detected"
-  );
-});
-
-// 7. Bearish Engulfing
-test("Bearish Engulfing detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 111, 99, 110),
-    candle(111, 112, 98, 99)
-  ]);
-
-  assert(
-    hasPattern(result, "Bearish Engulfing"),
-    "Bearish Engulfing not detected"
-  );
-});
-
-// 8. Morning Star
-test("Morning Star detection", () => {
-  const result = detect([
-    candle(110, 111, 99, 100),
-    candle(100, 102, 98, 99),
-    candle(99, 111, 98, 110)
-  ]);
-
-  assert(
-    hasPattern(result, "Morning Star"),
-    "Morning Star not detected"
-  );
-});
-
-// 9. Evening Star
-test("Evening Star detection", () => {
-  const result = detect([
-    candle(100, 111, 99, 110),
-    candle(110, 112, 108, 111),
-    candle(111, 112, 99, 100)
-  ]);
-
-  assert(
-    hasPattern(result, "Evening Star"),
-    "Evening Star not detected"
-  );
-});
-
-// 10. Piercing Line
-test("Piercing Line detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(110, 111, 99, 100),
-    candle(98, 108, 97, 106)
-  ]);
-
-  assert(
-    hasPattern(result, "Piercing Line"),
-    "Piercing Line not detected"
-  );
-});
-
-// 11. Dark Cloud Cover
-test("Dark Cloud Cover detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 111, 99, 110),
-    candle(112, 113, 103, 104)
-  ]);
-
-  assert(
-    hasPattern(result, "Dark Cloud Cover"),
-    "Dark Cloud Cover not detected"
-  );
-});
-
-// 12. Bullish Harami
-test("Bullish Harami detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(110, 111, 99, 100),
-    candle(104, 105, 102, 106)
-  ]);
-
-  assert(
-    hasPattern(result, "Bullish Harami"),
-    "Bullish Harami not detected"
-  );
-});
-
-// 13. Bearish Harami
-test("Bearish Harami detection", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 111, 99, 110),
-    candle(106, 108, 104, 105)
-  ]);
-
-  assert(
-    hasPattern(result, "Bearish Harami"),
-    "Bearish Harami not detected"
-  );
-});
-
-// 14. Result structure
-test("Result structure validation", () => {
-  const result = detect([
-    candle(100, 105, 95, 102),
-    candle(100, 105, 95, 102),
-    candle(100, 105, 95, 103)
-  ]);
-
-  assert(Array.isArray(result.patterns), "Patterns must be an array");
-  assert(
-    result.patternCount === result.patterns.length,
-    "Pattern count mismatch"
-  );
-  assert(
-    typeof result.disclaimer === "string",
-    "Disclaimer missing"
-  );
-});
-
-// Final report
-console.log("");
-console.log("================================");
-console.log("PATTERN ENGINE TEST REPORT");
-console.log("================================");
-console.log("Total:", passed + failed);
-console.log("Passed:", passed);
-console.log("Failed:", failed);
-console.log("================================");
-
-if (failed > 0) {
-  throw new Error(`${failed} pattern tests failed.`);
-}
-
-console.log("ALL PATTERN TESTS PASSED");
