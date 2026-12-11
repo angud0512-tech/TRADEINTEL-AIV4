@@ -1,17 +1,18 @@
 
-// TRADEINTEL AI V5
-// Educational Market Data & Indicator Engine
+// TRADEINTEL AI V6
+// Educational Market Intelligence Engine
+// Synthetic / historical study only.
 // No live orders or trading execution.
 
 export function calculateEMA(values = [], period = 20) {
   if (!values.length || period < 1) return [];
 
   const multiplier = 2 / (period + 1);
-  let previous = values[0];
+  let previous = Number(values[0]);
 
   return values.map((value, index) => {
     if (index === 0) return previous;
-    previous = (value - previous) * multiplier + previous;
+    previous = (Number(value) - previous) * multiplier + previous;
     return previous;
   });
 }
@@ -99,7 +100,7 @@ export function analyzeMarket(candles = [], source = "DEMO") {
   if (!Array.isArray(candles) || candles.length < 30) {
     return {
       status: "INSUFFICIENT_DATA",
-      message: "Analysis ke liye kam se kam 30 candles chahiye.",
+      message: "At least 30 candles required.",
       source
     };
   }
@@ -138,6 +139,8 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     strength = "STRONG";
   }
 
+  const volatility = atr[last] > 0 ? "MEASURED" : "UNKNOWN";
+
   return {
     status: "OK",
     source,
@@ -156,8 +159,181 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     market: {
       trend,
       strength,
-      volatility: atr[last] > 0 ? "MEASURED" : "UNKNOWN"
+      volatility
     },
     disclaimer: "Educational analysis only. Not a trading signal."
+  };
+}
+
+// 1. Market Regime Detector
+export function detectMarketRegime(analysis) {
+  if (analysis?.status !== "OK") {
+    return { status: "UNAVAILABLE", regime: "INSUFFICIENT DATA" };
+  }
+
+  const { trend, strength, volatility } = analysis.market;
+
+  let regime = "SIDEWAYS / UNCLEAR";
+
+  if (trend === "BULLISH" && strength === "STRONG") {
+    regime = "BULLISH TREND";
+  } else if (trend === "BEARISH" && strength === "STRONG") {
+    regime = "BEARISH TREND";
+  } else if (volatility === "MEASURED" && strength === "WEAK") {
+    regime = "LOW MOMENTUM / CHOPPY";
+  } else if (trend !== "NEUTRAL") {
+    regime = "DEVELOPING TREND";
+  }
+
+  return {
+    status: "OK",
+    regime,
+    trend,
+    strength,
+    volatility
+  };
+}
+
+// 2. Price-based Liquidity Map
+// These are historical swing zones, NOT actual order-book liquidity.
+export function calculateLiquidityZones(candles = [], lookback = 20) {
+  if (candles.length < lookback) {
+    return { status: "INSUFFICIENT_DATA", zones: [] };
+  }
+
+  const recent = candles.slice(-lookback);
+
+  const high = Math.max(...recent.map(c => Number(c.high)));
+  const low = Math.min(...recent.map(c => Number(c.low)));
+
+  return {
+    status: "OK",
+    zones: [
+      {
+        name: "Historical High Zone",
+        price: high,
+        type: "UPPER PRICE EXTREME"
+      },
+      {
+        name: "Historical Low Zone",
+        price: low,
+        type: "LOWER PRICE EXTREME"
+      }
+    ],
+    explanation: "Price-derived historical extremes, not confirmed resting orders."
+  };
+}
+
+// 3. Signal Conflict Detector
+export function detectSignalConflict(analysis) {
+  if (analysis?.status !== "OK") {
+    return { status: "UNAVAILABLE", message: "Insufficient data." };
+  }
+
+  const { price, indicators, market } = analysis;
+  const observations = [];
+
+  observations.push(
+    price > indicators.vwap ? "Price above VWAP" : "Price below VWAP"
+  );
+
+  observations.push(
+    indicators.ema20 > indicators.ema50
+      ? "EMA structure positive"
+      : "EMA structure negative"
+  );
+
+  observations.push(
+    indicators.macdHistogram > 0
+      ? "MACD histogram positive"
+      : "MACD histogram negative"
+  );
+
+  const bullishCount = [
+    price > indicators.vwap,
+    indicators.ema20 > indicators.ema50,
+    indicators.macdHistogram > 0
+  ].filter(Boolean).length;
+
+  const bearishCount = 3 - bullishCount;
+
+  let result = "MIXED OBSERVATIONS";
+
+  if (bullishCount === 3) result = "OBSERVATIONS ALIGNED POSITIVELY";
+  if (bearishCount === 3) result = "OBSERVATIONS ALIGNED NEGATIVELY";
+
+  return {
+    status: "OK",
+    result,
+    observations,
+    marketTrend: market.trend,
+    explanation: "Indicator agreement is descriptive, not predictive."
+  };
+}
+
+// 4. No-Trade / Data Quality Detector
+// Educational caution flags only; not an order instruction.
+export function detectDataCaution(analysis) {
+  if (analysis?.status !== "OK") {
+    return {
+      status: "CAUTION",
+      reasons: ["Insufficient market data"]
+    };
+  }
+
+  const reasons = [];
+  const { indicators, market } = analysis;
+
+  if (market.trend === "NEUTRAL") {
+    reasons.push("Trend direction is unclear");
+  }
+
+  if (market.strength === "WEAK") {
+    reasons.push("Momentum reading is weak");
+  }
+
+  if (!Number.isFinite(indicators.rsi)) {
+    reasons.push("RSI data unavailable");
+  }
+
+  if (!Number.isFinite(indicators.atr) || indicators.atr <= 0) {
+    reasons.push("Volatility measurement unavailable");
+  }
+
+  if (reasons.length === 0) {
+    reasons.push("No basic data-quality warning detected");
+  }
+
+  return {
+    status: "OK",
+    cautionCount: reasons.length,
+    reasons,
+    disclaimer: "This is an educational data-quality check, not a trading decision."
+  };
+}
+
+// 5. Multi-Timeframe Confluence
+// Pass separate analyses for each timeframe when available.
+export function compareTimeframes(analyses = []) {
+  const valid = analyses.filter(item => item?.status === "OK");
+
+  if (valid.length === 0) {
+    return {
+      status: "UNAVAILABLE",
+      message: "No timeframe analysis available."
+    };
+  }
+
+  const trends = valid.map(item => item.market.trend);
+  const uniqueTrends = [...new Set(trends)];
+
+  return {
+    status: "OK",
+    timeframeCount: valid.length,
+    trends,
+    result: uniqueTrends.length === 1
+      ? "TIMEFRAMES SHOW THE SAME TREND LABEL"
+      : "TIMEFRAMES SHOW MIXED TREND LABELS",
+    explanation: "Comparative educational summary. Not a forecast."
   };
 }
