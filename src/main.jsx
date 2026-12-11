@@ -354,8 +354,7 @@ function App() {
               </div>
             </section>
 
-            {mode === "STUDY" && historical && (
-              <HistoricalChart candles={candles} />
+            <HistoricalChart candles={candles} />
             )}
           </>
         )}
