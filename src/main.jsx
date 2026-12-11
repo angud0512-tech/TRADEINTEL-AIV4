@@ -355,7 +355,6 @@ function App() {
             </section>
 
             <HistoricalChart candles={candles} />
-            )}
           </>
         )}
 
