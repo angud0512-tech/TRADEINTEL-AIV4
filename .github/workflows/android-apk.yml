@@ -39,6 +39,9 @@ jobs:
       - name: Test Market Engine
         run: npm run test:engine
 
+      - name: Test CSV History
+        run: npm run test:csv
+
       - name: Build Web App
         run: npm run build
 
