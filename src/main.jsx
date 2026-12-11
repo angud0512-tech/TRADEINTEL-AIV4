@@ -355,8 +355,6 @@ function App() {
             </section>
 
             <HistoricalChart candles={candles} />
-          </>
-
         {activeTab === "Historical Study" && (
           <>
             <section className="panel">
