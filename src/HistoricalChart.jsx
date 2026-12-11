@@ -1,309 +1,600 @@
 
 import React, { useMemo, useState } from "react";
 
-function calculateEMA(candles, period) {
-  const result = [];
-  if (!candles.length) return result;
-  const multiplier = 2 / (period + 1);
-  let ema = Number(candles[0].close);
+function calculateEMA(values, period) {
+  const result = Array(values.length).fill(null);
 
-  candles.forEach((c, i) => {
-    const close = Number(c.close);
-    ema = i === 0 ? close : close * multiplier + ema * (1 - multiplier);
-    result.push(ema);
-  });
+  if (values.length < period) return result;
+
+  const multiplier = 2 / (period + 1);
+
+  let previous = values
+    .slice(0, period)
+    .reduce((sum, value) => sum + value, 0) / period;
+
+  result[period - 1] = previous;
+
+  for (let i = period; i < values.length; i++) {
+    previous =
+      (values[i] - previous) * multiplier + previous;
+
+    result[i] = previous;
+  }
+
   return result;
 }
 
 function calculateVWAP(candles) {
-  let pv = 0;
-  let volume = 0;
+  let cumulativePV = 0;
+  let cumulativeVolume = 0;
 
-  return candles.map(c => {
-    const h = Number(c.high);
-    const l = Number(c.low);
-    const close = Number(c.close);
-    const v = Number(c.volume) || 0;
-    pv += ((h + l + close) / 3) * v;
-    volume += v;
-    return volume > 0 ? pv / volume : close;
+  return candles.map(candle => {
+    const typicalPrice =
+      (candle.high + candle.low + candle.close) / 3;
+
+    const volume = Math.max(0, candle.volume || 0);
+
+    cumulativePV += typicalPrice * volume;
+    cumulativeVolume += volume;
+
+    return cumulativeVolume > 0
+      ? cumulativePV / cumulativeVolume
+      : candle.close;
   });
 }
 
-function calculateRSI(candles, period = 14) {
-  return candles.map((c, i) => {
-    if (i < period) return 50;
+function calculateRSI(values, period = 14) {
+  const result = Array(values.length).fill(null);
 
-    let gains = 0;
-    let losses = 0;
+  if (values.length <= period) return result;
 
-    for (let j = i - period + 1; j <= i; j++) {
-      const change =
-        Number(candles[j].close) - Number(candles[j - 1].close);
+  let gains = 0;
+  let losses = 0;
 
-      if (change > 0) gains += change;
-      else losses += Math.abs(change);
+  for (let i = 1; i <= period; i++) {
+    const change = values[i] - values[i - 1];
+
+    if (change > 0) gains += change;
+    else losses += Math.abs(change);
+  }
+
+  let averageGain = gains / period;
+  let averageLoss = losses / period;
+
+  function getRSI(gain, loss) {
+    if (gain === 0 && loss === 0) return 50;
+    if (loss === 0) return 100;
+
+    const rs = gain / loss;
+    return 100 - 100 / (1 + rs);
+  }
+
+  result[period] = getRSI(averageGain, averageLoss);
+
+  for (let i = period + 1; i < values.length; i++) {
+    const change = values[i] - values[i - 1];
+
+    const gain = Math.max(change, 0);
+    const loss = Math.max(-change, 0);
+
+    averageGain =
+      (averageGain * (period - 1) + gain) / period;
+
+    averageLoss =
+      (averageLoss * (period - 1) + loss) / period;
+
+    result[i] = getRSI(averageGain, averageLoss);
+  }
+
+  return result;
+}
+
+function calculateMACD(values) {
+  const ema12 = calculateEMA(values, 12);
+  const ema26 = calculateEMA(values, 26);
+
+  const macd = values.map((_, index) => {
+    if (ema12[index] === null || ema26[index] === null) {
+      return null;
     }
 
-    if (losses === 0) return gains === 0 ? 50 : 100;
-    const rs = gains / losses;
-    return 100 - 100 / (1 + rs);
-  });
-}
-
-function calculateMACD(candles) {
-  const ema12 = calculateEMA(candles, 12);
-  const ema26 = calculateEMA(candles, 26);
-
-  const macd = ema12.map((v, i) => v - ema26[i]);
-  const signal = [];
-  const multiplier = 2 / 10;
-  let current = macd[0] || 0;
-
-  macd.forEach((v, i) => {
-    current = i === 0 ? v : v * multiplier + current * (1 - multiplier);
-    signal.push(current);
+    return ema12[index] - ema26[index];
   });
 
-  return {
-    macd,
-    signal,
-    histogram: macd.map((v, i) => v - signal[i])
-  };
+  const validStart = macd.findIndex(value => value !== null);
+
+  const signal = Array(values.length).fill(null);
+
+  if (validStart === -1) {
+    return { macd, signal };
+  }
+
+  const validMACD = macd.slice(validStart);
+  const calculatedSignal = calculateEMA(validMACD, 9);
+
+  calculatedSignal.forEach((value, index) => {
+    signal[validStart + index] = value;
+  });
+
+  return { macd, signal };
 }
 
-function makePath(values, x, y) {
-  return values.map((v, i) =>
-    `${i === 0 ? "M" : "L"} ${x(i)} ${y(v)}`
-  ).join(" ");
+function makePath(values, xPosition, yPosition) {
+  return values
+    .map((value, index) => {
+      if (!Number.isFinite(value)) return null;
+
+      return `${xPosition(index)},${yPosition(value)}`;
+    })
+    .filter(Boolean)
+    .join(" ");
 }
 
 export default function HistoricalChart({ candles = [] }) {
-  const [visibleCount, setVisibleCount] = useState(60);
+  const [zoom, setZoom] = useState(1);
 
   const data = useMemo(() => {
-    if (!Array.isArray(candles) || candles.length < 2) return null;
+    if (!Array.isArray(candles)) return [];
 
-    const start = Math.max(0, candles.length - visibleCount);
-    const visible = candles.slice(start);
+    return candles.filter(candle => {
+      const open = Number(candle.open);
+      const high = Number(candle.high);
+      const low = Number(candle.low);
+      const close = Number(candle.close);
+
+      return (
+        Number.isFinite(open) &&
+        Number.isFinite(high) &&
+        Number.isFinite(low) &&
+        Number.isFinite(close) &&
+        high >= Math.max(open, close) &&
+        low <= Math.min(open, close) &&
+        high > low
+      );
+    }).map(candle => ({
+      ...candle,
+      open: Number(candle.open),
+      high: Number(candle.high),
+      low: Number(candle.low),
+      close: Number(candle.close),
+      volume: Math.max(0, Number(candle.volume) || 0)
+    }));
+  }, [candles]);
+
+  const indicators = useMemo(() => {
+    const closes = data.map(candle => candle.close);
+
+    const ema20 = calculateEMA(closes, 20);
+    const ema50 = calculateEMA(closes, 50);
+    const vwap = calculateVWAP(data);
+    const rsi = calculateRSI(closes);
+    const macd = calculateMACD(closes);
 
     return {
-      visible,
-      ema20: calculateEMA(candles, 20).slice(start),
-      ema50: calculateEMA(candles, 50).slice(start),
-      vwap: calculateVWAP(candles).slice(start),
-      rsi: calculateRSI(candles).slice(start),
-      macd: calculateMACD(candles).macd.slice(start),
-      signal: calculateMACD(candles).signal.slice(start),
-      histogram: calculateMACD(candles).histogram.slice(start)
+      ema20,
+      ema50,
+      vwap,
+      rsi,
+      macd: macd.macd,
+      signal: macd.signal
     };
-  }, [candles, visibleCount]);
+  }, [data]);
 
-  if (!data) {
-    return <p className="muted">Chart ke liye kam se kam 2 candles chahiye.</p>;
+  if (data.length < 2) {
+    return (
+      <section className="panel historical-chart">
+        <h2>V15 Historical Chart</h2>
+        <p className="muted">
+          At least 2 valid candles are required to display the chart.
+        </p>
+      </section>
+    );
   }
 
-  const { visible, ema20, ema50, vwap, rsi, macd, signal, histogram } = data;
+  const visibleCount = Math.max(
+    2,
+    Math.min(data.length, Math.round(70 / zoom))
+  );
 
-  const width = 900;
-  const left = 65;
-  const right = 15;
-  const plotWidth = width - left - right;
-  const step = plotWidth / visible.length;
-  const candleWidth = Math.max(2, Math.min(10, step * 0.58));
-  const x = i => left + i * step + step / 2;
+  const visibleData = data.slice(-visibleCount);
+  const startIndex = data.length - visibleCount;
 
-  const allPrices = [];
-  visible.forEach((c, i) => {
-    allPrices.push(
-      Number(c.high), Number(c.low), ema20[i], ema50[i], vwap[i]
+  const chartHeight = 250;
+  const volumeHeight = 45;
+  const topPadding = 15;
+  const bottomPadding = 10;
+
+  const candleWidth = Math.max(5, 9 * zoom);
+  const gap = Math.max(2, 4 * zoom);
+  const step = candleWidth + gap;
+
+  const chartWidth = Math.max(
+    320,
+    visibleCount * step + 30
+  );
+
+  const prices = visibleData.flatMap(candle => [
+    candle.high,
+    candle.low
+  ]);
+
+  const overlayValues = [
+    ...indicators.ema20.slice(startIndex),
+    ...indicators.ema50.slice(startIndex),
+    ...indicators.vwap.slice(startIndex)
+  ].filter(Number.isFinite);
+
+  const allPrices = [...prices, ...overlayValues];
+
+  const minimum = Math.min(...allPrices);
+  const maximum = Math.max(...allPrices);
+
+  const pricePadding = (maximum - minimum) * 0.08 || 1;
+  const minPrice = minimum - pricePadding;
+  const maxPrice = maximum + pricePadding;
+
+  const yPosition = value => {
+    return (
+      topPadding +
+      ((maxPrice - value) / (maxPrice - minPrice)) *
+        (chartHeight - topPadding - bottomPadding)
     );
-  });
+  };
 
-  const min = Math.min(...allPrices);
-  const max = Math.max(...allPrices);
-  const range = max - min || 1;
-  const priceY = v => 20 + ((max - v) / range) * 290;
+  const xPosition = index => {
+    return 15 + index * step + candleWidth / 2;
+  };
 
   const maxVolume = Math.max(
-    1, ...visible.map(c => Number(c.volume) || 0)
+    1,
+    ...visibleData.map(candle => candle.volume)
   );
 
-  const macdMax = Math.max(
-    0.01,
-    ...macd.map(Math.abs),
-    ...signal.map(Math.abs),
-    ...histogram.map(Math.abs)
+  const volumeY = value =>
+    chartHeight +
+    volumeHeight -
+    (value / maxVolume) * volumeHeight;
+
+  const ema20Path = makePath(
+    indicators.ema20.slice(startIndex),
+    xPosition,
+    yPosition
   );
 
-  const macdY = v => 75 - (v / macdMax) * 60;
-  const latest = visible[visible.length - 1];
-  const latestIndex = visible.length - 1;
+  const ema50Path = makePath(
+    indicators.ema50.slice(startIndex),
+    xPosition,
+    yPosition
+  );
+
+  const vwapPath = makePath(
+    indicators.vwap.slice(startIndex),
+    xPosition,
+    yPosition
+  );
+
+  const lastIndex = data.length - 1;
+
+  const latestRSI = indicators.rsi[lastIndex];
+  const latestMACD = indicators.macd[lastIndex];
+  const latestSignal = indicators.signal[lastIndex];
+
+  const latestEMA20 = indicators.ema20[lastIndex];
+  const latestEMA50 = indicators.ema50[lastIndex];
+  const latestVWAP = indicators.vwap[lastIndex];
+
+  const latestClose = data[lastIndex].close;
+
+  const dateLabel = data[lastIndex].date
+    ? String(data[lastIndex].date).slice(0, 19).replace("T", " ")
+    : "Date unavailable";
 
   return (
-    <div className="panel historical-chart">
+    <section className="panel historical-chart">
+
       <div className="section-head">
         <div>
-          <h2>Advanced Historical Chart</h2>
-          <p className="muted">Candlestick • Technical Indicators • Volume</p>
+          <h2>V15 Advanced Historical Chart</h2>
+          <p className="muted">
+            Candlesticks, EMA, VWAP and volume
+          </p>
         </div>
-        <span className="data-tag">V9</span>
+
+        <span className="data-tag">
+          HISTORICAL
+        </span>
       </div>
+
+      {/* CHART CONTROLS */}
+
+      <div className="chart-controls">
+        <button
+          className="primary-btn"
+          onClick={() => setZoom(value => Math.min(3, value + 0.25))}
+        >
+          Zoom In +
+        </button>
+
+        <button
+          className="primary-btn"
+          onClick={() => setZoom(value => Math.max(0.5, value - 0.25))}
+        >
+          Zoom Out -
+        </button>
+
+        <button
+          className="primary-btn"
+          onClick={() => setZoom(1)}
+        >
+          Reset
+        </button>
+      </div>
+
+      {/* LEGEND */}
 
       <div className="chart-legend">
-        <span>🟩 Candles</span>
-        <span>🔵 EMA 20</span>
-        <span>🟠 EMA 50</span>
-        <span>🟣 VWAP</span>
+        <span>🟢 Bullish Candle</span>
+        <span>🔴 Bearish Candle</span>
+        <span>EMA 20</span>
+        <span>EMA 50</span>
+        <span>VWAP</span>
       </div>
 
-      <div className="chart-scroll">
-        <svg viewBox={`0 0 ${width} 340`} role="img"
-          aria-label="Historical candlestick chart">
+      {/* PRICE CHART */}
 
-          {[0, 1, 2, 3, 4].map(i => {
-            const value = max - range * i / 4;
-            const yy = priceY(value);
+      <div className="chart-scroll">
+        <svg
+          width={chartWidth}
+          height={chartHeight + volumeHeight + 15}
+          viewBox={`0 0 ${chartWidth} ${chartHeight + volumeHeight + 15}`}
+          role="img"
+          aria-label="Historical candlestick chart with EMA, VWAP and volume"
+        >
+
+          {[0, 1, 2, 3, 4].map(line => {
+            const y =
+              topPadding +
+              (line / 4) *
+                (chartHeight - topPadding - bottomPadding);
+
+            const price =
+              maxPrice -
+              (line / 4) * (maxPrice - minPrice);
+
             return (
-              <g key={i}>
-                <line x1={left} y1={yy} x2={width - right} y2={yy}
-                  stroke="currentColor" opacity="0.15" strokeDasharray="4 4" />
-                <text x={left - 8} y={yy + 4} textAnchor="end"
-                  fontSize="12" fill="currentColor">
-                  {value.toFixed(0)}
+              <g key={line}>
+                <line
+                  x1="0"
+                  y1={y}
+                  x2={chartWidth}
+                  y2={y}
+                  stroke="#34465d"
+                  strokeDasharray="4 4"
+                  strokeWidth="0.7"
+                />
+
+                <text
+                  x={chartWidth - 4}
+                  y={y - 4}
+                  fill="#9db0c8"
+                  fontSize="9"
+                  textAnchor="end"
+                >
+                  {price.toFixed(1)}
                 </text>
               </g>
             );
           })}
 
-          {visible.map((c, i) => {
-            const open = Number(c.open);
-            const close = Number(c.close);
-            const high = Number(c.high);
-            const low = Number(c.low);
-            const rising = close >= open;
-            const color = rising ? "#16a34a" : "#dc2626";
-            const bodyTop = priceY(Math.max(open, close));
-            const bodyBottom = priceY(Math.min(open, close));
+          {/* CANDLESTICKS */}
+
+          {visibleData.map((candle, index) => {
+            const x = xPosition(index);
+
+            const bullish = candle.close >= candle.open;
+
+            const color = bullish ? "#22c55e" : "#ef4444";
+
+            const openY = yPosition(candle.open);
+            const closeY = yPosition(candle.close);
+            const highY = yPosition(candle.high);
+            const lowY = yPosition(candle.low);
+
+            const bodyY = Math.min(openY, closeY);
+            const bodyHeight = Math.max(
+              1.5,
+              Math.abs(openY - closeY)
+            );
 
             return (
-              <g key={i}>
-                <line x1={x(i)} y1={priceY(high)} x2={x(i)}
-                  y2={priceY(low)} stroke={color} strokeWidth="1.5" />
-                <rect x={x(i) - candleWidth / 2} y={bodyTop}
+              <g key={startIndex + index}>
+                <line
+                  x1={x}
+                  y1={highY}
+                  x2={x}
+                  y2={lowY}
+                  stroke={color}
+                  strokeWidth="1.3"
+                />
+
+                <rect
+                  x={x - candleWidth / 2}
+                  y={bodyY}
                   width={candleWidth}
-                  height={Math.max(1.5, bodyBottom - bodyTop)}
-                  fill={color} />
+                  height={bodyHeight}
+                  fill={color}
+                  rx="0.5"
+                >
+                  <title>
+                    Open: {candle.open.toFixed(2)}
+                    {" | "}
+                    High: {candle.high.toFixed(2)}
+                    {" | "}
+                    Low: {candle.low.toFixed(2)}
+                    {" | "}
+                    Close: {candle.close.toFixed(2)}
+                  </title>
+                </rect>
               </g>
             );
           })}
 
-          <path d={makePath(ema20, x, priceY)}
-            fill="none" stroke="#2563eb" strokeWidth="2" />
-          <path d={makePath(ema50, x, priceY)}
-            fill="none" stroke="#d97706" strokeWidth="2" />
-          <path d={makePath(vwap, x, priceY)}
-            fill="none" stroke="#9333ea" strokeWidth="2" />
+          {/* EMA 20 */}
 
-          <text x={left} y="330" fontSize="12" fill="currentColor">Older</text>
-          <text x={width - right} y="330" textAnchor="end"
-            fontSize="12" fill="currentColor">Latest</text>
+          <polyline
+            points={ema20Path}
+            fill="none"
+            stroke="#facc15"
+            strokeWidth="1.6"
+          />
+
+          {/* EMA 50 */}
+
+          <polyline
+            points={ema50Path}
+            fill="none"
+            stroke="#38bdf8"
+            strokeWidth="1.6"
+          />
+
+          {/* VWAP */}
+
+          <polyline
+            points={vwapPath}
+            fill="none"
+            stroke="#c084fc"
+            strokeWidth="1.6"
+            strokeDasharray="4 3"
+          />
+
+          {/* VOLUME */}
+
+          <line
+            x1="0"
+            y1={chartHeight}
+            x2={chartWidth}
+            y2={chartHeight}
+            stroke="#52657d"
+          />
+
+          {visibleData.map((candle, index) => {
+            const x = xPosition(index);
+            const bullish = candle.close >= candle.open;
+
+            const height =
+              (candle.volume / maxVolume) * volumeHeight;
+
+            return (
+              <rect
+                key={`volume-${startIndex + index}`}
+                x={x - candleWidth / 2}
+                y={volumeY(candle.volume)}
+                width={candleWidth}
+                height={height}
+                fill={bullish ? "#22c55e" : "#ef4444"}
+                opacity="0.65"
+              />
+            );
+          })}
+
         </svg>
       </div>
 
-      <div className="indicator-panel">
-        <h3>RSI 14</h3>
-        <p className="muted">
-          Latest RSI: <b>{rsi[latestIndex].toFixed(2)}</b>
-        </p>
-        <div className="chart-scroll">
-          <svg viewBox={`0 0 ${width} 130`}>
-            {[30, 50, 70].map(v => {
-              const yy = 110 - v;
-              return (
-                <g key={v}>
-                  <line x1={left} y1={yy} x2={width - right} y2={yy}
-                    stroke="currentColor" opacity="0.2"
-                    strokeDasharray="4 4" />
-                  <text x={left - 8} y={yy + 4} textAnchor="end"
-                    fontSize="11" fill="currentColor">{v}</text>
-                </g>
-              );
-            })}
-            <path d={makePath(rsi, x, v => 110 - v)}
-              fill="none" stroke="#0d9488" strokeWidth="2" />
-          </svg>
-        </div>
-        <p className="muted tiny">Reference levels: 30 / 50 / 70</p>
-      </div>
+      {/* INDICATOR SNAPSHOT */}
 
       <div className="indicator-panel">
-        <h3>MACD (12, 26, 9)</h3>
-        <p className="muted">
-          MACD: <b>{macd[latestIndex].toFixed(3)}</b>
-          {" "} Signal: <b>{signal[latestIndex].toFixed(3)}</b>
-        </p>
-        <div className="chart-scroll">
-          <svg viewBox={`0 0 ${width} 150`}>
-            <line x1={left} y1="75" x2={width - right} y2="75"
-              stroke="currentColor" opacity="0.3" />
-            {histogram.map((v, i) => (
-              <rect key={i}
-                x={x(i) - candleWidth / 2}
-                y={Math.min(75, macdY(v))}
-                width={candleWidth}
-                height={Math.max(1, Math.abs(macdY(v) - 75))}
-                fill={v >= 0 ? "#16a34a" : "#dc2626"} />
-            ))}
-            <path d={makePath(macd, x, macdY)}
-              fill="none" stroke="#2563eb" strokeWidth="2" />
-            <path d={makePath(signal, x, macdY)}
-              fill="none" stroke="#d97706" strokeWidth="2" />
-          </svg>
+
+        <h3>Latest Indicator Values</h3>
+
+        <div className="snapshot-grid">
+          <div className="metric">
+            <span>Last Close</span>
+            <strong>{latestClose.toFixed(2)}</strong>
+          </div>
+
+          <div className="metric">
+            <span>EMA 20</span>
+            <strong>
+              {latestEMA20 === null
+                ? "N/A"
+                : latestEMA20.toFixed(2)}
+            </strong>
+          </div>
+
+          <div className="metric">
+            <span>EMA 50</span>
+            <strong>
+              {latestEMA50 === null
+                ? "N/A"
+                : latestEMA50.toFixed(2)}
+            </strong>
+          </div>
+
+          <div className="metric">
+            <span>VWAP</span>
+            <strong>{latestVWAP.toFixed(2)}</strong>
+          </div>
+
+          <div className="metric">
+            <span>RSI 14</span>
+            <strong>
+              {latestRSI === null
+                ? "N/A"
+                : latestRSI.toFixed(2)}
+            </strong>
+          </div>
+
+          <div className="metric">
+            <span>MACD</span>
+            <strong>
+              {latestMACD === null
+                ? "N/A"
+                : latestMACD.toFixed(3)}
+            </strong>
+          </div>
+
+          <div className="metric">
+            <span>MACD Signal</span>
+            <strong>
+              {latestSignal === null
+                ? "N/A"
+                : latestSignal.toFixed(3)}
+            </strong>
+          </div>
+
+          <div className="metric">
+            <span>Visible Candles</span>
+            <strong>{visibleCount}</strong>
+          </div>
         </div>
+
       </div>
 
-      <div className="indicator-panel">
-        <h3>Volume Analysis</h3>
-        <p className="muted">
-          Latest Volume: <b>{(Number(latest.volume) || 0).toLocaleString()}</b>
-        </p>
-        <div className="chart-scroll">
-          <svg viewBox={`0 0 ${width} 130`}>
-            {visible.map((c, i) => {
-              const volume = Number(c.volume) || 0;
-              const barHeight = volume / maxVolume * 100;
-              const rising = Number(c.close) >= Number(c.open);
-              return (
-                <rect key={i}
-                  x={x(i) - candleWidth / 2}
-                  y={110 - barHeight}
-                  width={candleWidth}
-                  height={barHeight}
-                  fill={rising ? "#16a34a" : "#dc2626"} />
-              );
-            })}
-          </svg>
-        </div>
+      {/* RSI INTERPRETATION */}
+
+      <div className="status-row">
+        <span className="status-dot"></span>
+
+        RSI Description:{" "}
+        {latestRSI === null
+          ? "Insufficient data"
+          : latestRSI >= 70
+          ? "Higher historical momentum reading"
+          : latestRSI <= 30
+          ? "Lower historical momentum reading"
+          : "Middle RSI range"}
       </div>
 
-      <div className="chart-controls">
-        <button disabled={visibleCount >= candles.length}
-          onClick={() => setVisibleCount(c =>
-            Math.min(candles.length, c + 30))}>
-          Zoom Out
-        </button>
-        <button disabled={visibleCount <= 30}
-          onClick={() => setVisibleCount(c => Math.max(30, c - 30))}>
-          Zoom In
-        </button>
-        <button onClick={() => setVisibleCount(60)}>Reset</button>
-      </div>
-
-      <p className="muted tiny">
-        Historical / simulated data only. Indicators are educational
-        calculations, not live signals or trading instructions.
+      <p className="tiny muted">
+        Latest data date: {dateLabel}
       </p>
-    </div>
+
+      <p className="tiny muted">
+        Chart uses supplied historical or synthetic candles.
+        Indicators are descriptive calculations, not forecasts
+        or trading instructions.
+      </p>
+
+    </section>
   );
 }
