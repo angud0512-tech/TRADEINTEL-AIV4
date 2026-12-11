@@ -6,58 +6,87 @@ function normalizeHeader(value) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function parseCSVRows(text) {
-  const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+// CSV parser: quoted commas, escaped quotes and multiline fields
+function parseCSVRecords(text) {
+  const records = [];
+  let row = [];
+  let value = "";
+  let quoted = false;
+  let line = 1;
+  let recordLine = 1;
 
-  if (lines.length < 2) {
-    throw new Error("CSV mein header aur data rows dono hone chahiye.");
-  }
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
 
-  function splitLine(line) {
-    const result = [];
-    let value = "";
-    let quoted = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-
-      if (char === '"') {
-        if (quoted && line[i + 1] === '"') {
-          value += '"';
-          i++;
-        } else {
-          quoted = !quoted;
-        }
-      } else if (char === "," && !quoted) {
-        result.push(value.trim());
-        value = "";
+    if (char === '"') {
+      if (quoted && text[i + 1] === '"') {
+        value += '"';
+        i++;
       } else {
-        value += char;
+        quoted = !quoted;
+      }
+    } else if (char === "," && !quoted) {
+      row.push(value.trim());
+      value = "";
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      row.push(value.trim());
+
+      if (row.some(cell => cell !== "")) {
+        records.push({
+          values: row,
+          line: recordLine
+        });
+      }
+
+      row = [];
+      value = "";
+
+      if (char === "\r" && text[i + 1] === "\n") {
+        i++;
+      }
+
+      line++;
+      recordLine = line;
+    } else {
+      value += char;
+
+      if (char === "\n") {
+        line++;
       }
     }
-
-    result.push(value.trim());
-    return result;
   }
 
-  const headers = splitLine(lines[0]).map(normalizeHeader);
+  if (quoted) {
+    throw new Error("CSV mein closing quote missing hai.");
+  }
 
-  return lines.slice(1)
-    .filter(line => line.trim())
-    .map(line => {
-      const values = splitLine(line);
-      const row = {};
+  row.push(value.trim());
 
-      headers.forEach((header, index) => {
-        row[header] = values[index] ?? "";
-      });
-
-      return row;
+  if (row.some(cell => cell !== "")) {
+    records.push({
+      values: row,
+      line: recordLine
     });
+  }
+
+  return records;
 }
 
 export function parseHistoricalCSV(text) {
-  const rows = parseCSVRows(text);
+  if (typeof text !== "string" || !text.trim()) {
+    throw new Error("CSV file empty hai.");
+  }
+
+  const cleanText = text.replace(/^\uFEFF/, "");
+  const records = parseCSVRecords(cleanText);
+
+  if (records.length < 2) {
+    throw new Error(
+      "CSV mein header aur data rows dono hone chahiye."
+    );
+  }
+
+  const headers = records[0].values.map(normalizeHeader);
 
   const aliases = {
     date: ["date", "datetime", "timestamp", "time"],
@@ -68,31 +97,86 @@ export function parseHistoricalCSV(text) {
     volume: ["volume", "vol", "v"]
   };
 
-  function getValue(row, field) {
-    const key = aliases[field].find(alias =>
-      Object.prototype.hasOwnProperty.call(row, alias)
-    );
+  const columnMap = {};
 
-    return key ? row[key] : undefined;
+  Object.keys(aliases).forEach(field => {
+    const matches = headers
+      .map((header, index) => (
+        aliases[field].includes(header) ? index : -1
+      ))
+      .filter(index => index !== -1);
+
+    if (matches.length > 1) {
+      throw new Error(
+        `CSV mein ${field} ke duplicate columns hain.`
+      );
+    }
+
+    columnMap[field] = matches.length ? matches[0] : -1;
+  });
+
+  const requiredFields = ["open", "high", "low", "close"];
+
+  const missingFields = requiredFields.filter(
+    field => columnMap[field] === -1
+  );
+
+  if (missingFields.length) {
+    throw new Error(
+      "Required CSV columns missing: " +
+      missingFields.join(", ")
+    );
   }
 
   const candles = [];
   const errors = [];
 
-  rows.forEach((row, index) => {
-    const lineNumber = index + 2;
+  records.slice(1).forEach(record => {
+    const values = record.values;
+    const lineNumber = record.line;
 
-    const open = Number(getValue(row, "open"));
-    const high = Number(getValue(row, "high"));
-    const low = Number(getValue(row, "low"));
-    const close = Number(getValue(row, "close"));
-    const rawVolume = getValue(row, "volume");
-    const volume = rawVolume === undefined || rawVolume === ""
-      ? 0
-      : Number(rawVolume);
+    if (values.length !== headers.length) {
+      errors.push(
+        `Line ${lineNumber}: Column count mismatch`
+      );
+      return;
+    }
 
-    const rawDate = getValue(row, "date");
-    const date = rawDate ? String(rawDate).trim() : "";
+    function getValue(field) {
+      const index = columnMap[field];
+
+      return index === -1
+        ? undefined
+        : values[index];
+    }
+
+    function parseNumber(value) {
+      if (
+        value === undefined ||
+        value === null ||
+        String(value).trim() === ""
+      ) {
+        return NaN;
+      }
+
+      return Number(String(value).trim());
+    }
+
+    const open = parseNumber(getValue("open"));
+    const high = parseNumber(getValue("high"));
+    const low = parseNumber(getValue("low"));
+    const close = parseNumber(getValue("close"));
+
+    const rawVolume = getValue("volume");
+    const volume =
+      rawVolume === undefined || rawVolume.trim() === ""
+        ? 0
+        : parseNumber(rawVolume);
+
+    const rawDate = getValue("date");
+    const date = rawDate
+      ? String(rawDate).trim()
+      : "";
 
     if (
       !Number.isFinite(open) ||
@@ -101,22 +185,34 @@ export function parseHistoricalCSV(text) {
       !Number.isFinite(close) ||
       !Number.isFinite(volume)
     ) {
-      errors.push(`Line ${lineNumber}: Invalid numeric value`);
+      errors.push(
+        `Line ${lineNumber}: Invalid numeric value`
+      );
       return;
     }
 
     if (
-      open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
-      volume < 0 || high < low ||
-      high < open || high < close ||
-      low > open || low > close
+      open <= 0 ||
+      high <= 0 ||
+      low <= 0 ||
+      close <= 0 ||
+      volume < 0 ||
+      high < low ||
+      high < open ||
+      high < close ||
+      low > open ||
+      low > close
     ) {
-      errors.push(`Line ${lineNumber}: Invalid OHLCV values`);
+      errors.push(
+        `Line ${lineNumber}: Invalid OHLCV values`
+      );
       return;
     }
 
     if (date && Number.isNaN(Date.parse(date))) {
-      errors.push(`Line ${lineNumber}: Invalid date/time`);
+      errors.push(
+        `Line ${lineNumber}: Invalid date/time`
+      );
       return;
     }
 
@@ -130,19 +226,24 @@ export function parseHistoricalCSV(text) {
     });
   });
 
-  return {
-    status: errors.length === 0 && candles.length >= 30
+  const status =
+    errors.length === 0 && candles.length >= 30
       ? "OK"
-      : "INVALID",
+      : "INVALID";
+
+  return {
+    status,
     candles,
-    totalRows: rows.length,
+    totalRows: records.length - 1,
     validRows: candles.length,
+    invalidRows: errors.length,
     errors: errors.slice(0, 20),
     errorCount: errors.length,
-    message: errors.length
-      ? "CSV mein kuch invalid rows hain."
-      : candles.length < 30
-        ? "Analysis ke liye minimum 30 valid candles chahiye."
-        : "CSV validation successful."
+    message:
+      errors.length > 0
+        ? "CSV mein invalid rows mili hain."
+        : candles.length < 30
+          ? "Analysis ke liye minimum 30 valid candles chahiye."
+          : "CSV validation successful."
   };
 }
