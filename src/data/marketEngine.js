@@ -1,100 +1,212 @@
 
-// TRADEINTEL AI V6
+// TRADEINTEL AI V8
 // Educational Market Intelligence Engine
-// Synthetic / historical study only.
-// No live orders or trading execution.
+// Historical / Synthetic Study Only.
+// No live market data, broker connection, or order execution.
+
+// ---------- DATA VALIDATION ----------
+
+function isValidNumber(value) {
+  return Number.isFinite(Number(value));
+}
+
+function cleanValues(values = []) {
+  if (!Array.isArray(values)) return [];
+  return values.map(Number);
+}
+
+function isValidCandle(candle) {
+  if (!candle || typeof candle !== "object") return false;
+
+  const { open, high, low, close, volume } = candle;
+
+  if (
+    !isValidNumber(open) ||
+    !isValidNumber(high) ||
+    !isValidNumber(low) ||
+    !isValidNumber(close)
+  ) return false;
+
+  const o = Number(open);
+  const h = Number(high);
+  const l = Number(low);
+  const c = Number(close);
+  const v = volume == null ? 0 : Number(volume);
+
+  return (
+    o > 0 &&
+    h > 0 &&
+    l > 0 &&
+    c > 0 &&
+    v >= 0 &&
+    h >= Math.max(o, l, c) &&
+    l <= Math.min(o, h, c)
+  );
+}
+
+// ---------- EMA ----------
 
 export function calculateEMA(values = [], period = 20) {
-  if (!values.length || period < 1) return [];
+  const data = cleanValues(values);
+
+  if (
+    !data.length ||
+    !Number.isInteger(period) ||
+    period < 1 ||
+    !data.every(Number.isFinite)
+  ) return [];
 
   const multiplier = 2 / (period + 1);
-  let previous = Number(values[0]);
+  let previous = data[0];
 
-  return values.map((value, index) => {
+  return data.map((value, index) => {
     if (index === 0) return previous;
-    previous = (Number(value) - previous) * multiplier + previous;
+
+    previous = (value - previous) * multiplier + previous;
     return previous;
   });
 }
 
+// ---------- RSI ----------
+
 export function calculateRSI(values = [], period = 14) {
-  if (values.length <= period) return [];
+  const data = cleanValues(values);
+
+  if (
+    !Number.isInteger(period) ||
+    period < 1 ||
+    data.length <= period ||
+    !data.every(Number.isFinite)
+  ) return [];
 
   let gains = 0;
   let losses = 0;
 
   for (let i = 1; i <= period; i++) {
-    const change = values[i] - values[i - 1];
+    const change = data[i] - data[i - 1];
     gains += Math.max(change, 0);
     losses += Math.max(-change, 0);
   }
 
   let avgGain = gains / period;
   let avgLoss = losses / period;
+
   const result = Array(period).fill(null);
 
-  for (let i = period; i < values.length; i++) {
+  for (let i = period; i < data.length; i++) {
     if (i > period) {
-      const change = values[i] - values[i - 1];
-      avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
-      avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
+      const change = data[i] - data[i - 1];
+
+      avgGain =
+        (avgGain * (period - 1) + Math.max(change, 0)) / period;
+
+      avgLoss =
+        (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
     }
 
-    result.push(
-      avgLoss === 0 ? 100 :
-      100 - 100 / (1 + avgGain / avgLoss)
-    );
+    let rsi;
+
+    if (avgGain === 0 && avgLoss === 0) {
+      rsi = 50;
+    } else if (avgLoss === 0) {
+      rsi = 100;
+    } else if (avgGain === 0) {
+      rsi = 0;
+    } else {
+      const rs = avgGain / avgLoss;
+      rsi = 100 - 100 / (1 + rs);
+    }
+
+    result.push(rsi);
   }
 
   return result;
 }
 
+// ---------- MACD ----------
+
 export function calculateMACD(values = []) {
-  const fast = calculateEMA(values, 12);
-  const slow = calculateEMA(values, 26);
-  const macd = values.map((_, i) => fast[i] - slow[i]);
+  const data = cleanValues(values);
+
+  if (!data.length || !data.every(Number.isFinite)) {
+    return {
+      macd: [],
+      signal: [],
+      histogram: []
+    };
+  }
+
+  const fast = calculateEMA(data, 12);
+  const slow = calculateEMA(data, 26);
+
+  const macd = data.map((_, i) => fast[i] - slow[i]);
   const signal = calculateEMA(macd, 9);
 
   return {
     macd,
     signal,
-    histogram: macd.map((v, i) => v - signal[i])
+    histogram: macd.map((value, i) => value - signal[i])
   };
 }
 
+// ---------- VWAP ----------
+
 export function calculateVWAP(candles = []) {
+  if (!Array.isArray(candles)) return [];
+
   let totalVolume = 0;
   let totalValue = 0;
 
   return candles.map(candle => {
+    if (!isValidCandle(candle)) return null;
+
     const typicalPrice =
-      (candle.high + candle.low + candle.close) / 3;
+      (Number(candle.high) +
+       Number(candle.low) +
+       Number(candle.close)) / 3;
 
     const volume = Number(candle.volume) || 0;
+
     totalValue += typicalPrice * volume;
     totalVolume += volume;
 
-    return totalVolume ? totalValue / totalVolume : null;
+    return totalVolume > 0
+      ? totalValue / totalVolume
+      : null;
   });
 }
 
+// ---------- ATR ----------
+
 export function calculateATR(candles = [], period = 14) {
-  if (candles.length < 2) return [];
+  if (
+    !Array.isArray(candles) ||
+    !Number.isInteger(period) ||
+    period < 1 ||
+    candles.length < 2 ||
+    !candles.every(isValidCandle)
+  ) return [];
 
   const ranges = candles.map((candle, i) => {
-    if (i === 0) return candle.high - candle.low;
+    if (i === 0) {
+      return Number(candle.high) - Number(candle.low);
+    }
 
-    const previousClose = candles[i - 1].close;
+    const previousClose = Number(candles[i - 1].close);
+    const high = Number(candle.high);
+    const low = Number(candle.low);
 
     return Math.max(
-      candle.high - candle.low,
-      Math.abs(candle.high - previousClose),
-      Math.abs(candle.low - previousClose)
+      high - low,
+      Math.abs(high - previousClose),
+      Math.abs(low - previousClose)
     );
   });
 
   return calculateEMA(ranges, period);
 }
+
+// ---------- MARKET ANALYSIS ----------
 
 export function analyzeMarket(candles = [], source = "DEMO") {
   if (!Array.isArray(candles) || candles.length < 30) {
@@ -105,7 +217,16 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     };
   }
 
+  if (!candles.every(isValidCandle)) {
+    return {
+      status: "INVALID_DATA",
+      message: "One or more candles contain invalid OHLCV values.",
+      source
+    };
+  }
+
   const closes = candles.map(c => Number(c.close));
+
   const ema20 = calculateEMA(closes, 20);
   const ema50 = calculateEMA(closes, 50);
   const rsi = calculateRSI(closes, 14);
@@ -115,6 +236,30 @@ export function analyzeMarket(candles = [], source = "DEMO") {
 
   const last = closes.length - 1;
   const price = closes[last];
+
+  const latestRSI = rsi[rsi.length - 1];
+  const latestVWAP = vwap[last];
+  const latestATR = atr[last];
+  const latestMACD = macd.histogram[last];
+
+  const requiredValues = [
+    price,
+    ema20[last],
+    ema50[last],
+    latestRSI,
+    macd.macd[last],
+    macd.signal[last],
+    latestMACD,
+    latestATR
+  ];
+
+  if (!requiredValues.every(Number.isFinite)) {
+    return {
+      status: "INVALID_DATA",
+      message: "Indicator calculation returned invalid values.",
+      source
+    };
+  }
 
   const aboveEMA20 = price > ema20[last];
   const aboveEMA50 = price > ema50[last];
@@ -128,9 +273,6 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     trend = "BEARISH";
   }
 
-  const latestRSI = rsi[rsi.length - 1];
-  const latestMACD = macd.histogram[last];
-
   let strength = "MODERATE";
 
   if (Math.abs(latestRSI - 50) < 5) {
@@ -139,7 +281,9 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     strength = "STRONG";
   }
 
-  const volatility = atr[last] > 0 ? "MEASURED" : "UNKNOWN";
+  const volatility = latestATR > 0
+    ? "MEASURED"
+    : "UNKNOWN";
 
   return {
     status: "OK",
@@ -153,22 +297,27 @@ export function analyzeMarket(candles = [], source = "DEMO") {
       macd: macd.macd[last],
       macdSignal: macd.signal[last],
       macdHistogram: latestMACD,
-      vwap: vwap[last],
-      atr: atr[last]
+      vwap: latestVWAP,
+      atr: latestATR
     },
     market: {
       trend,
       strength,
       volatility
     },
-    disclaimer: "Educational analysis only. Not a trading signal."
+    disclaimer:
+      "Educational analysis only. Not a trading signal."
   };
 }
 
-// 1. Market Regime Detector
+// ---------- 1. MARKET REGIME ----------
+
 export function detectMarketRegime(analysis) {
   if (analysis?.status !== "OK") {
-    return { status: "UNAVAILABLE", regime: "INSUFFICIENT DATA" };
+    return {
+      status: "UNAVAILABLE",
+      regime: "INSUFFICIENT DATA"
+    };
   }
 
   const { trend, strength, volatility } = analysis.market;
@@ -194,11 +343,20 @@ export function detectMarketRegime(analysis) {
   };
 }
 
-// 2. Price-based Liquidity Map
-// These are historical swing zones, NOT actual order-book liquidity.
+// ---------- 2. HISTORICAL PRICE ZONES ----------
+
 export function calculateLiquidityZones(candles = [], lookback = 20) {
-  if (candles.length < lookback) {
-    return { status: "INSUFFICIENT_DATA", zones: [] };
+  if (
+    !Array.isArray(candles) ||
+    !Number.isInteger(lookback) ||
+    lookback < 1 ||
+    candles.length < lookback ||
+    !candles.every(isValidCandle)
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      zones: []
+    };
   }
 
   const recent = candles.slice(-lookback);
@@ -220,21 +378,44 @@ export function calculateLiquidityZones(candles = [], lookback = 20) {
         type: "LOWER PRICE EXTREME"
       }
     ],
-    explanation: "Price-derived historical extremes, not confirmed resting orders."
+    explanation:
+      "Historical price extremes only. Not actual order-book liquidity."
   };
 }
 
-// 3. Signal Conflict Detector
+// ---------- 3. SIGNAL CONFLICT ----------
+
 export function detectSignalConflict(analysis) {
   if (analysis?.status !== "OK") {
-    return { status: "UNAVAILABLE", message: "Insufficient data." };
+    return {
+      status: "UNAVAILABLE",
+      message: "Insufficient data."
+    };
   }
 
   const { price, indicators, market } = analysis;
+
+  if (
+    !Number.isFinite(price) ||
+    !Number.isFinite(indicators?.vwap) ||
+    !Number.isFinite(indicators?.ema20) ||
+    !Number.isFinite(indicators?.ema50) ||
+    !Number.isFinite(indicators?.macdHistogram)
+  ) {
+    return {
+      status: "UNAVAILABLE",
+      message: "Indicator values are invalid."
+    };
+  }
+
   const observations = [];
 
   observations.push(
-    price > indicators.vwap ? "Price above VWAP" : "Price below VWAP"
+    indicators.vwap === null
+      ? "VWAP unavailable"
+      : price > indicators.vwap
+        ? "Price above VWAP"
+        : "Price below VWAP"
   );
 
   observations.push(
@@ -250,34 +431,42 @@ export function detectSignalConflict(analysis) {
   );
 
   const bullishCount = [
-    price > indicators.vwap,
+    indicators.vwap !== null && price > indicators.vwap,
     indicators.ema20 > indicators.ema50,
     indicators.macdHistogram > 0
   ].filter(Boolean).length;
 
-  const bearishCount = 3 - bullishCount;
+  const bearishCount = [
+    indicators.vwap !== null && price < indicators.vwap,
+    indicators.ema20 < indicators.ema50,
+    indicators.macdHistogram < 0
+  ].filter(Boolean).length;
 
   let result = "MIXED OBSERVATIONS";
 
-  if (bullishCount === 3) result = "OBSERVATIONS ALIGNED POSITIVELY";
-  if (bearishCount === 3) result = "OBSERVATIONS ALIGNED NEGATIVELY";
+  if (bullishCount === 3) {
+    result = "OBSERVATIONS ALIGNED POSITIVELY";
+  } else if (bearishCount === 3) {
+    result = "OBSERVATIONS ALIGNED NEGATIVELY";
+  }
 
   return {
     status: "OK",
     result,
     observations,
     marketTrend: market.trend,
-    explanation: "Indicator agreement is descriptive, not predictive."
+    explanation:
+      "Indicator agreement is descriptive, not predictive."
   };
 }
 
-// 4. No-Trade / Data Quality Detector
-// Educational caution flags only; not an order instruction.
+// ---------- 4. DATA CAUTION ----------
+
 export function detectDataCaution(analysis) {
   if (analysis?.status !== "OK") {
     return {
       status: "CAUTION",
-      reasons: ["Insufficient market data"]
+      reasons: ["Insufficient or invalid market data"]
     };
   }
 
@@ -300,6 +489,11 @@ export function detectDataCaution(analysis) {
     reasons.push("Volatility measurement unavailable");
   }
 
+  if (indicators.vwap === null ||
+      !Number.isFinite(indicators.vwap)) {
+    reasons.push("VWAP unavailable");
+  }
+
   if (reasons.length === 0) {
     reasons.push("No basic data-quality warning detected");
   }
@@ -308,14 +502,27 @@ export function detectDataCaution(analysis) {
     status: "OK",
     cautionCount: reasons.length,
     reasons,
-    disclaimer: "This is an educational data-quality check, not a trading decision."
+    disclaimer:
+      "Educational data-quality check, not a trading decision."
   };
 }
 
-// 5. Multi-Timeframe Confluence
-// Pass separate analyses for each timeframe when available.
+// ---------- 5. MULTI-TIMEFRAME COMPARISON ----------
+
 export function compareTimeframes(analyses = []) {
-  const valid = analyses.filter(item => item?.status === "OK");
+  if (!Array.isArray(analyses)) {
+    return {
+      status: "UNAVAILABLE",
+      message: "Invalid timeframe data."
+    };
+  }
+
+  const valid = analyses.filter(
+    item =>
+      item?.status === "OK" &&
+      item.market &&
+      typeof item.market.trend === "string"
+  );
 
   if (valid.length === 0) {
     return {
@@ -334,6 +541,7 @@ export function compareTimeframes(analyses = []) {
     result: uniqueTrends.length === 1
       ? "TIMEFRAMES SHOW THE SAME TREND LABEL"
       : "TIMEFRAMES SHOW MIXED TREND LABELS",
-    explanation: "Comparative educational summary. Not a forecast."
+    explanation:
+      "Comparative educational summary. Not a forecast."
   };
 }
