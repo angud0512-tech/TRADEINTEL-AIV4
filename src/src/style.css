@@ -6,8 +6,8 @@
 body {
   margin: 0;
   font-family: Arial, sans-serif;
-  background: #101827;
-  color: #f1f5f9;
+  background: #0b1220;
+  color: #e2e8f0;
 }
 
 header, main {
@@ -15,8 +15,8 @@ header, main {
 }
 
 header {
-  background: #172337;
-  border-bottom: 1px solid #334155;
+  background: #111c2e;
+  border-bottom: 1px solid #26364d;
 }
 
 h1 {
@@ -24,8 +24,20 @@ h1 {
   color: #38bdf8;
 }
 
-h2 {
+h2, h3 {
   color: #7dd3fc;
+}
+
+p {
+  line-height: 1.5;
+}
+
+.panel, .card {
+  background: #172337;
+  border: 1px solid #2c3e55;
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
 }
 
 .grid {
@@ -34,23 +46,96 @@ h2 {
   gap: 12px;
 }
 
-.card {
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 12px;
-  padding: 16px;
-}
-
 button {
   background: #0284c7;
   color: white;
   border: 0;
   border-radius: 8px;
   padding: 10px 16px;
+  cursor: pointer;
+  margin: 4px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chart-legend, .chart-controls, .section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.chart-legend span {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #101b2d;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+
+.chart-scroll svg {
+  display: block;
+  min-width: 650px;
+  width: 100%;
+  height: auto;
+}
+
+.indicator-panel {
+  background: #111c2e;
+  border: 1px solid #293b52;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 14px;
+}
+
+.indicator-panel h3 {
+  margin-top: 4px;
+}
+
+.muted {
+  color: #94a3b8;
+}
+
+.tiny {
+  font-size: 11px;
+}
+
+.data-tag {
+  background: #164e63;
+  color: #67e8f9;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+.chart-latest {
+  padding: 12px;
+  background: #101b2d;
+  border-radius: 8px;
+  margin-top: 12px;
 }
 
 @media (max-width: 600px) {
   header, main {
     padding: 12px;
+  }
+
+  .panel, .card {
+    padding: 12px;
+  }
+
+  .chart-controls button {
+    flex: 1;
   }
 }
