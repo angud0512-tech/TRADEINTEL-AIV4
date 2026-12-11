@@ -50,6 +50,7 @@ function buildDemoCandles(instrument, timeframe) {
     const wave = Math.sin((i + seed) * 0.25) * base * 0.0015;
     const drift = i * base * 0.00003;
     const close = base + drift + wave;
+
     const previous = i === 0
       ? close - base * 0.0001
       : base + (i - 1) * base * 0.00003 +
@@ -173,6 +174,7 @@ function App() {
   }
 
   const market = analysis.status === "OK" ? analysis.market : null;
+
   const indicators = analysis.status === "OK"
     ? analysis.indicators
     : {};
@@ -202,6 +204,7 @@ function App() {
               बाजार को समझें, डेटा को पहचानें।
             </p>
           </div>
+
           <div className="mode-switch">
             <button
               className={mode === "DEMO" ? "selected" : ""}
@@ -209,6 +212,7 @@ function App() {
             >
               Demo
             </button>
+
             <button
               className={mode === "STUDY" ? "selected" : ""}
               onClick={() => {
@@ -293,16 +297,19 @@ function App() {
                 <strong>{market?.trend || "Unavailable"}</strong>
                 <small>Educational classification</small>
               </article>
+
               <article className="metric">
                 <span>Market Strength</span>
                 <strong>{market?.strength || "—"}</strong>
                 <small>Momentum description</small>
               </article>
+
               <article className="metric">
                 <span>Volatility</span>
                 <strong>{market?.volatility || "—"}</strong>
                 <small>ATR measurement status</small>
               </article>
+
               <article className="metric">
                 <span>Signal Status</span>
                 <strong>Study Only</strong>
@@ -312,6 +319,7 @@ function App() {
 
             <section className="panel ai-panel">
               <p className="eyebrow">AI MARKET EXPLANATION</p>
+
               <h2>
                 {market?.trend === "BULLISH"
                   ? "Positive historical structure"
@@ -319,11 +327,13 @@ function App() {
                     ? "Negative historical structure"
                     : "Neutral / Unclear structure"}
               </h2>
+
               <p>
                 {analysis.status === "OK"
                   ? `Selected data में trend ${market.trend}, strength ${market.strength} और volatility ${market.volatility} दिखाई गई है। यह केवल शैक्षणिक विश्लेषण है।`
                   : analysis.message}
               </p>
+
               <div className="status-row">
                 <span className="status-dot" />
                 {mode === "DEMO"
@@ -334,6 +344,7 @@ function App() {
 
             <section className="panel">
               <h2>Indicator Snapshot</h2>
+
               <div className="metric-grid">
                 {[
                   ["Latest Close", analysis.price],
@@ -354,7 +365,11 @@ function App() {
               </div>
             </section>
 
+            {/* Chart visible in both Demo and Study Overview */}
             <HistoricalChart candles={candles} />
+          </>
+        )}
+
         {activeTab === "Historical Study" && (
           <>
             <section className="panel">
@@ -412,19 +427,23 @@ function App() {
 
                 <section className="panel">
                   <h2>Historical Data Summary</h2>
+
                   <div className="metric-grid">
                     <div className="metric">
                       <span>Valid Candles</span>
                       <strong>{historical.validRows}</strong>
                     </div>
+
                     <div className="metric">
                       <span>Invalid Rows</span>
                       <strong>{historical.errorCount}</strong>
                     </div>
+
                     <div className="metric">
                       <span>Analysis Status</span>
                       <strong>{analysis.status}</strong>
                     </div>
+
                     <div className="metric">
                       <span>Data Source</span>
                       <strong>CSV</strong>
@@ -448,6 +467,7 @@ function App() {
 
             <section className="panel">
               <h2>Historical Price Zones</h2>
+
               {zones.status === "OK" ? (
                 <div className="metric-grid">
                   {zones.zones.map(zone => (
@@ -460,6 +480,7 @@ function App() {
               ) : (
                 <p className="muted">Zones unavailable.</p>
               )}
+
               <p className="muted tiny">
                 ये historical high/low levels हैं, actual order-book liquidity नहीं।
               </p>
@@ -468,9 +489,11 @@ function App() {
             <section className="panel">
               <h2>Signal Conflict Detector</h2>
               <p>{conflict.result || conflict.message}</p>
+
               {conflict.observations?.map(item => (
                 <p className="muted" key={item}>• {item}</p>
               ))}
+
               <p className="muted tiny">
                 Indicator agreement कोई prediction या trading instruction नहीं है।
               </p>
@@ -479,6 +502,7 @@ function App() {
             <section className="panel">
               <h2>Data Caution</h2>
               <p>{caution.cautionCount ?? "—"} caution checks</p>
+
               <ul className="check-list">
                 {(caution.reasons || []).map(item => (
                   <li key={item}>{item}</li>
@@ -488,9 +512,11 @@ function App() {
 
             <section className="panel">
               <h2>Multi-Timeframe Comparison</h2>
+
               {mode === "DEMO" ? (
                 <>
                   <p>{timeframeComparison.result || "Unavailable"}</p>
+
                   {timeframes.map((tf, index) => (
                     <div className="journal-item" key={tf}>
                       <span>{tf}</span>
@@ -499,6 +525,7 @@ function App() {
                       </strong>
                     </div>
                   ))}
+
                   <p className="muted tiny">
                     यह अलग-अलग simulated datasets की तुलना है।
                   </p>
@@ -512,13 +539,16 @@ function App() {
 
             <section className="panel module-groups">
               <h2>12 Intelligence Modules</h2>
+
               <div className="module-list">
                 {modules.map((item, index) => (
                   <div className="module-item" key={item}>
                     <span className="module-number">
                       {String(index + 1).padStart(2, "0")}
                     </span>
+
                     <span>{item}</span>
+
                     <span className="module-state">
                       {index === 0 || index === 2 || index === 4 ||
                        index === 9 || index === 10
