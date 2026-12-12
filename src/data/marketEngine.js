@@ -58,6 +58,51 @@ function round(value, digits = 4) {
   return Number(value.toFixed(digits));
 }
 
+// Safe min/max helpers: avoid spread-operator argument limits.
+
+function safeMax(values) {
+  if (!Array.isArray(values) || values.length === 0) return null;
+
+  let result = -Infinity;
+
+  for (const value of values) {
+    if (!Number.isFinite(value)) continue;
+    if (value > result) result = value;
+  }
+
+  return Number.isFinite(result) ? result : null;
+}
+
+function safeMin(values) {
+  if (!Array.isArray(values) || values.length === 0) return null;
+
+  let result = Infinity;
+
+  for (const value of values) {
+    if (!Number.isFinite(value)) continue;
+    if (value < result) result = value;
+  }
+
+  return Number.isFinite(result) ? result : null;
+}
+
+// Safely identify a calendar session from a candle date.
+
+function getSessionKey(date) {
+  if (date == null || date === "") return null;
+
+  if (typeof date === "string") {
+    const match = date.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+
+  const timestamp = Date.parse(date);
+
+  if (!Number.isFinite(timestamp)) return null;
+
+  return new Date(timestamp).toISOString().slice(0, 10);
+}
+
 // ==================================================
 // 2. EMA
 // ==================================================
@@ -101,6 +146,7 @@ export function calculateSMA(values = [], period = 20) {
     if (index < period - 1) return null;
 
     const slice = data.slice(index - period + 1, index + 1);
+
     return slice.reduce((sum, value) => sum + value, 0) / period;
   });
 }
@@ -124,6 +170,7 @@ export function calculateRSI(values = [], period = 14) {
 
   for (let i = 1; i <= period; i++) {
     const change = data[i] - data[i - 1];
+
     gains += Math.max(change, 0);
     losses += Math.max(-change, 0);
   }
@@ -192,7 +239,7 @@ export function calculateMACD(values = []) {
 }
 
 // ==================================================
-// 6. VWAP
+// 6. SESSION-AWARE VWAP
 // ==================================================
 
 export function calculateVWAP(candles = []) {
@@ -200,9 +247,25 @@ export function calculateVWAP(candles = []) {
 
   let totalVolume = 0;
   let totalValue = 0;
+  let previousSession = null;
 
   return candles.map(candle => {
     if (!isValidCandle(candle)) return null;
+
+    const session = getSessionKey(candle.date);
+
+    if (
+      session !== null &&
+      previousSession !== null &&
+      session !== previousSession
+    ) {
+      totalVolume = 0;
+      totalValue = 0;
+    }
+
+    if (session !== null) {
+      previousSession = session;
+    }
 
     const typicalPrice = (
       Number(candle.high) +
@@ -222,7 +285,7 @@ export function calculateVWAP(candles = []) {
 }
 
 // ==================================================
-// 7. ATR
+// 7. ATR - WILDER SMOOTHING
 // ==================================================
 
 export function calculateATR(candles = [], period = 14) {
@@ -230,17 +293,17 @@ export function calculateATR(candles = [], period = 14) {
     !Array.isArray(candles) ||
     !Number.isInteger(period) ||
     period < 1 ||
-    candles.length < 2 ||
+    candles.length < period ||
     !candles.every(isValidCandle)
   ) return [];
 
-  const ranges = candles.map((candle, i) => {
+  const ranges = candles.map((candle, index) => {
     const high = Number(candle.high);
     const low = Number(candle.low);
 
-    if (i === 0) return high - low;
+    if (index === 0) return high - low;
 
-    const previousClose = Number(candles[i - 1].close);
+    const previousClose = Number(candles[index - 1].close);
 
     return Math.max(
       high - low,
@@ -249,7 +312,28 @@ export function calculateATR(candles = [], period = 14) {
     );
   });
 
-  return calculateEMA(ranges, period);
+  const result = Array(candles.length).fill(null);
+
+  if (ranges.length < period) return result;
+
+  let initialATR = 0;
+
+  for (let i = 0; i < period; i++) {
+    initialATR += ranges[i];
+  }
+
+  let previousATR = initialATR / period;
+
+  result[period - 1] = previousATR;
+
+  for (let i = period; i < ranges.length; i++) {
+    previousATR =
+      (previousATR * (period - 1) + ranges[i]) / period;
+
+    result[i] = previousATR;
+  }
+
+  return result;
 }
 
 // ==================================================
@@ -417,7 +501,11 @@ export function analyzeMarket(candles = [], source = "DEMO") {
 // ==================================================
 
 export function detectMarketRegime(analysis) {
-  if (analysis?.status !== "OK") {
+  if (
+    analysis?.status !== "OK" ||
+    !analysis.market ||
+    typeof analysis.market !== "object"
+  ) {
     return {
       status: "UNAVAILABLE",
       regime: "INSUFFICIENT DATA"
@@ -425,6 +513,17 @@ export function detectMarketRegime(analysis) {
   }
 
   const { trend, strength, volatility } = analysis.market;
+
+  if (
+    typeof trend !== "string" ||
+    typeof strength !== "string" ||
+    typeof volatility !== "string"
+  ) {
+    return {
+      status: "UNAVAILABLE",
+      regime: "INVALID ANALYSIS"
+    };
+  }
 
   let regime = "SIDEWAYS / UNCLEAR";
 
@@ -467,8 +566,12 @@ export function calculateLiquidityZones(candles = [], lookback = 20) {
 
   const recent = candles.slice(-lookback);
 
-  const high = Math.max(...recent.map(c => Number(c.high)));
-  const low = Math.min(...recent.map(c => Number(c.low)));
+  const high = safeMax(recent.map(c => Number(c.high)));
+  const low = safeMin(recent.map(c => Number(c.low)));
+
+  if (high === null || low === null) {
+    return { status: "INVALID_DATA", zones: [] };
+  }
 
   return {
     status: "OK",
@@ -610,11 +713,15 @@ export function detectSwingPoints(candles = [], strength = 2) {
 }
 
 // ==================================================
-// 14. SIGNAL CONFLICT
+// 14. SIGNAL CONFLICT / OBSERVATIONS
 // ==================================================
 
 export function detectSignalConflict(analysis) {
-  if (analysis?.status !== "OK") {
+  if (
+    analysis?.status !== "OK" ||
+    !analysis.indicators ||
+    !analysis.market
+  ) {
     return {
       status: "UNAVAILABLE",
       message: "Insufficient data."
@@ -625,9 +732,9 @@ export function detectSignalConflict(analysis) {
 
   if (
     !Number.isFinite(price) ||
-    !Number.isFinite(indicators?.ema20) ||
-    !Number.isFinite(indicators?.ema50) ||
-    !Number.isFinite(indicators?.macdHistogram)
+    !Number.isFinite(indicators.ema20) ||
+    !Number.isFinite(indicators.ema50) ||
+    !Number.isFinite(indicators.macdHistogram)
   ) {
     return {
       status: "UNAVAILABLE",
@@ -638,7 +745,8 @@ export function detectSignalConflict(analysis) {
   const observations = [];
 
   observations.push(
-    indicators.vwap === null
+    indicators.vwap === null ||
+    !Number.isFinite(indicators.vwap)
       ? "VWAP unavailable"
       : price > indicators.vwap
         ? "Price above VWAP"
@@ -657,14 +765,16 @@ export function detectSignalConflict(analysis) {
       : "MACD histogram negative"
   );
 
+  const vwapAvailable = Number.isFinite(indicators.vwap);
+
   const bullishCount = [
-    indicators.vwap !== null && price > indicators.vwap,
+    vwapAvailable && price > indicators.vwap,
     indicators.ema20 > indicators.ema50,
     indicators.macdHistogram > 0
   ].filter(Boolean).length;
 
   const bearishCount = [
-    indicators.vwap !== null && price < indicators.vwap,
+    vwapAvailable && price < indicators.vwap,
     indicators.ema20 < indicators.ema50,
     indicators.macdHistogram < 0
   ].filter(Boolean).length;
@@ -681,7 +791,7 @@ export function detectSignalConflict(analysis) {
     status: "OK",
     result,
     observations,
-    marketTrend: market.trend,
+    marketTrend: market.trend || "UNKNOWN",
     explanation: "Indicator agreement is descriptive, not predictive."
   };
 }
@@ -691,7 +801,11 @@ export function detectSignalConflict(analysis) {
 // ==================================================
 
 export function detectDataCaution(analysis) {
-  if (analysis?.status !== "OK") {
+  if (
+    analysis?.status !== "OK" ||
+    !analysis.indicators ||
+    !analysis.market
+  ) {
     return {
       status: "CAUTION",
       reasons: ["Insufficient or invalid market data"]
@@ -717,10 +831,7 @@ export function detectDataCaution(analysis) {
     reasons.push("Volatility measurement unavailable");
   }
 
-  if (
-    indicators.vwap === null ||
-    !Number.isFinite(indicators.vwap)
-  ) {
+  if (!Number.isFinite(indicators.vwap)) {
     reasons.push("VWAP unavailable");
   }
 
@@ -967,14 +1078,19 @@ export function analyzeHistoricalRange(candles = []) {
     };
   }
 
-  const highs = candles.map(c => Number(c.high));
-  const lows = candles.map(c => Number(c.low));
-  const closes = candles.map(c => Number(c.close));
+  let highest = -Infinity;
+  let lowest = Infinity;
 
-  const highest = Math.max(...highs);
-  const lowest = Math.min(...lows);
-  const firstClose = closes[0];
-  const lastClose = closes[closes.length - 1];
+  for (const candle of candles) {
+    const high = Number(candle.high);
+    const low = Number(candle.low);
+
+    if (high > highest) highest = high;
+    if (low < lowest) lowest = low;
+  }
+
+  const firstClose = Number(candles[0].close);
+  const lastClose = Number(candles[candles.length - 1].close);
 
   const change = firstClose !== 0
     ? ((lastClose - firstClose) / firstClose) * 100
@@ -1012,9 +1128,13 @@ export function calculateRollingVolatility(candles = [], period = 20) {
   }
 
   const closes = candles.map(c => Number(c.close));
+
   const returns = closes.slice(1).map((close, index) => {
     const previous = closes[index];
-    return previous > 0 ? (close - previous) / previous * 100 : null;
+
+    return previous > 0
+      ? (close - previous) / previous * 100
+      : null;
   });
 
   const values = Array(candles.length).fill(null);
@@ -1035,6 +1155,7 @@ export function calculateRollingVolatility(candles = [], period = 20) {
   }
 
   const validValues = values.filter(Number.isFinite);
+
   const latest = validValues.length
     ? validValues[validValues.length - 1]
     : null;
@@ -1143,7 +1264,6 @@ export function analyzeHistoricalDrawdown(candles = []) {
   };
 }
 
-
 // ==================================================
 // 23. V17 TREND EFFICIENCY
 // ==================================================
@@ -1181,10 +1301,12 @@ export function calculateTrendEfficiency(candles = [], period = 20) {
     }
 
     const netChange = Math.abs(end - start);
+
     values[i] = round(Math.min(1, netChange / pathLength), 4);
   }
 
   const validValues = values.filter(Number.isFinite);
+
   const latest = validValues.length
     ? validValues[validValues.length - 1]
     : null;
@@ -1238,6 +1360,7 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
 
   const volumes = candles.map(c => Number(c.volume) || 0);
   const averageSeries = calculateSMA(volumes, period);
+
   const latestVolume = volumes[volumes.length - 1];
   const averageVolume = averageSeries[averageSeries.length - 1];
 
@@ -1360,8 +1483,10 @@ export function validateHistoricalDataset(candles = []) {
   const valid = candles.length - invalidIndexes.length;
 
   return {
-    status: invalidIndexes.length || invalidDateIndexes.length ||
-      duplicateDateIndexes.length || outOfOrderIndexes.length
+    status: invalidIndexes.length ||
+      invalidDateIndexes.length ||
+      duplicateDateIndexes.length ||
+      outOfOrderIndexes.length
       ? "WARNING"
       : "OK",
     total: candles.length,
@@ -1393,22 +1518,32 @@ export function buildHistoricalStatistics(candles = []) {
     };
   }
 
-  const highs = candles.map(c => Number(c.high));
-  const lows = candles.map(c => Number(c.low));
   const closes = candles.map(c => Number(c.close));
   const volumes = candles.map(c => Number(c.volume) || 0);
 
+  let highest = -Infinity;
+  let lowest = Infinity;
+  let totalRange = 0;
+
+  for (const candle of candles) {
+    const high = Number(candle.high);
+    const low = Number(candle.low);
+
+    if (high > highest) highest = high;
+    if (low < lowest) lowest = low;
+
+    totalRange += high - low;
+  }
+
   const firstClose = closes[0];
   const lastClose = closes[closes.length - 1];
-
-  const highest = Math.max(...highs);
-  const lowest = Math.min(...lows);
 
   const averageClose =
     closes.reduce((sum, value) => sum + value, 0) / closes.length;
 
   const returns = closes.slice(1).map((close, index) => {
     const previous = closes[index];
+
     return previous > 0
       ? ((close - previous) / previous) * 100
       : 0;
@@ -1471,11 +1606,7 @@ export function buildHistoricalStatistics(candles = []) {
     negativeReturnPercent:
       round((negativeReturns / returns.length) * 100, 2),
 
-    averageCandleRange: round(
-      highs.reduce((sum, high, index) => sum + high - lows[index], 0) /
-        candles.length,
-      4
-    ),
+    averageCandleRange: round(totalRange / candles.length, 4),
 
     dataQuality: analyzeDataQuality(candles),
 
@@ -1483,8 +1614,6 @@ export function buildHistoricalStatistics(candles = []) {
       "Descriptive statistics of the supplied historical sample only. Not a forecast."
   };
 }
-
-
 
 // ==================================================
 // 27. ENGINE INFORMATION
@@ -1504,7 +1633,8 @@ export function getEngineInfo() {
       "RSI",
       "MACD",
       "VWAP",
-      "ATR",
+      "ATR - Wilder Smoothing",
+      "Session-Aware VWAP",
       "Bollinger Bands",
       "Market Regime",
       "Historical Price Zones",
