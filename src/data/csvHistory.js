@@ -1,4 +1,13 @@
 
+// TRADEINTEL AI V17
+// Historical CSV Import & Validation Engine
+// Educational / Historical Data Only
+// No live market data or trading execution.
+
+// ==================================================
+// 1. HEADER NORMALIZATION
+// ==================================================
+
 function normalizeHeader(value) {
   return String(value || "")
     .trim()
@@ -6,9 +15,14 @@ function normalizeHeader(value) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-// CSV parser: quoted commas, escaped quotes and multiline fields
+// ==================================================
+// 2. CSV RECORD PARSER
+// Supports quoted commas, escaped quotes and multiline fields
+// ==================================================
+
 function parseCSVRecords(text) {
   const records = [];
+
   let row = [];
   let value = "";
   let quoted = false;
@@ -28,7 +42,10 @@ function parseCSVRecords(text) {
     } else if (char === "," && !quoted) {
       row.push(value.trim());
       value = "";
-    } else if ((char === "\n" || char === "\r") && !quoted) {
+    } else if (
+      (char === "\n" || char === "\r") &&
+      !quoted
+    ) {
       row.push(value.trim());
 
       if (row.some(cell => cell !== "")) {
@@ -72,6 +89,38 @@ function parseCSVRecords(text) {
   return records;
 }
 
+// ==================================================
+// 3. DATE VALIDATION
+// ==================================================
+
+function isValidDate(value) {
+  if (!value) return true;
+
+  const timestamp = Date.parse(value);
+
+  return Number.isFinite(timestamp);
+}
+
+// ==================================================
+// 4. NUMBER VALIDATION
+// ==================================================
+
+function parseNumber(value) {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
+    return NaN;
+  }
+
+  return Number(String(value).trim());
+}
+
+// ==================================================
+// 5. MAIN CSV IMPORTER
+// ==================================================
+
 export function parseHistoricalCSV(text) {
   if (typeof text !== "string" || !text.trim()) {
     throw new Error("CSV file empty hai.");
@@ -85,6 +134,10 @@ export function parseHistoricalCSV(text) {
       "CSV mein header aur data rows dono hone chahiye."
     );
   }
+
+  // --------------------------------------------------
+  // HEADER MAPPING
+  // --------------------------------------------------
 
   const headers = records[0].values.map(normalizeHeader);
 
@@ -101,9 +154,9 @@ export function parseHistoricalCSV(text) {
 
   Object.keys(aliases).forEach(field => {
     const matches = headers
-      .map((header, index) => (
+      .map((header, index) =>
         aliases[field].includes(header) ? index : -1
-      ))
+      )
       .filter(index => index !== -1);
 
     if (matches.length > 1) {
@@ -112,24 +165,41 @@ export function parseHistoricalCSV(text) {
       );
     }
 
-    columnMap[field] = matches.length ? matches[0] : -1;
+    columnMap[field] =
+      matches.length > 0 ? matches[0] : -1;
   });
 
-  const requiredFields = ["open", "high", "low", "close"];
+  // --------------------------------------------------
+  // REQUIRED COLUMNS
+  // --------------------------------------------------
+
+  const requiredFields = [
+    "open",
+    "high",
+    "low",
+    "close"
+  ];
 
   const missingFields = requiredFields.filter(
     field => columnMap[field] === -1
   );
 
-  if (missingFields.length) {
+  if (missingFields.length > 0) {
     throw new Error(
       "Required CSV columns missing: " +
       missingFields.join(", ")
     );
   }
 
+  // --------------------------------------------------
+  // DATA PROCESSING
+  // --------------------------------------------------
+
   const candles = [];
   const errors = [];
+
+  let missingVolumeRows = 0;
+  let zeroVolumeRows = 0;
 
   records.slice(1).forEach(record => {
     const values = record.values;
@@ -150,40 +220,51 @@ export function parseHistoricalCSV(text) {
         : values[index];
     }
 
-    function parseNumber(value) {
-      if (
-        value === undefined ||
-        value === null ||
-        String(value).trim() === ""
-      ) {
-        return NaN;
-      }
-
-      return Number(String(value).trim());
-    }
+    // ----------------------------------------------
+    // OHLC
+    // ----------------------------------------------
 
     const open = parseNumber(getValue("open"));
     const high = parseNumber(getValue("high"));
     const low = parseNumber(getValue("low"));
     const close = parseNumber(getValue("close"));
 
+    // ----------------------------------------------
+    // VOLUME
+    // Missing volume remains null, never converted to 0.
+    // ----------------------------------------------
+
     const rawVolume = getValue("volume");
-    const volume =
-      rawVolume === undefined || rawVolume.trim() === ""
-        ? 0
-        : parseNumber(rawVolume);
+
+    const volumeMissing =
+      rawVolume === undefined ||
+      rawVolume === null ||
+      String(rawVolume).trim() === "";
+
+    const volume = volumeMissing
+      ? null
+      : parseNumber(rawVolume);
+
+    // ----------------------------------------------
+    // DATE
+    // ----------------------------------------------
 
     const rawDate = getValue("date");
+
     const date = rawDate
       ? String(rawDate).trim()
       : "";
+
+    // ----------------------------------------------
+    // NUMERIC VALIDATION
+    // ----------------------------------------------
 
     if (
       !Number.isFinite(open) ||
       !Number.isFinite(high) ||
       !Number.isFinite(low) ||
       !Number.isFinite(close) ||
-      !Number.isFinite(volume)
+      (!volumeMissing && !Number.isFinite(volume))
     ) {
       errors.push(
         `Line ${lineNumber}: Invalid numeric value`
@@ -191,12 +272,16 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
+    // ----------------------------------------------
+    // OHLCV STRUCTURAL VALIDATION
+    // ----------------------------------------------
+
     if (
       open <= 0 ||
       high <= 0 ||
       low <= 0 ||
       close <= 0 ||
-      volume < 0 ||
+      (volume !== null && volume < 0) ||
       high < low ||
       high < open ||
       high < close ||
@@ -209,11 +294,25 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    if (date && Number.isNaN(Date.parse(date))) {
+    // ----------------------------------------------
+    // DATE VALIDATION
+    // ----------------------------------------------
+
+    if (!isValidDate(date)) {
       errors.push(
         `Line ${lineNumber}: Invalid date/time`
       );
       return;
+    }
+
+    // ----------------------------------------------
+    // VALID CANDLE
+    // ----------------------------------------------
+
+    if (volumeMissing) {
+      missingVolumeRows++;
+    } else if (volume === 0) {
+      zeroVolumeRows++;
     }
 
     candles.push({
@@ -226,24 +325,50 @@ export function parseHistoricalCSV(text) {
     });
   });
 
+  // ==================================================
+  // 6. FINAL VALIDATION
+  // ==================================================
+
+  const minimumRequiredCandles = 30;
+
+  const enoughCandles =
+    candles.length >= minimumRequiredCandles;
+
+  const noErrors = errors.length === 0;
+
   const status =
-    errors.length === 0 && candles.length >= 30
+    enoughCandles && noErrors
       ? "OK"
       : "INVALID";
 
+  // ==================================================
+  // 7. RESULT
+  // ==================================================
+
   return {
     status,
+
     candles,
+
     totalRows: records.length - 1,
+
     validRows: candles.length,
+
     invalidRows: errors.length,
-    errors: errors.slice(0, 20),
+
     errorCount: errors.length,
+
+    missingVolumeRows,
+
+    zeroVolumeRows,
+
+    errors: errors.slice(0, 20),
+
     message:
       errors.length > 0
         ? "CSV mein invalid rows mili hain."
-        : candles.length < 30
-          ? "Analysis ke liye minimum 30 valid candles chahiye."
+        : !enoughCandles
+          ? `Analysis ke liye minimum ${minimumRequiredCandles} valid candles chahiye.`
           : "CSV validation successful."
   };
 }
