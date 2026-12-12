@@ -18,186 +18,243 @@ function test(name, callback) {
 }
 
 function assert(condition, message) {
-  if (!condition) {
-    throw new Error(message);
-  }
+  if (!condition) throw new Error(message);
 }
 
-// Generate 30 valid historical candles
-const validRows = Array.from(
-  { length: 30 },
-  (_, i) => {
-    const open = 100 + i;
-    const close = open + 2;
-    const high = close + 1;
-    const low = open - 1;
-
-    return [
-      `2026-01-${String((i % 28) + 1).padStart(2, "0")}`,
-      open,
-      high,
-      low,
-      close,
-      1000 + i
-    ].join(",");
-  }
-);
+const validRows = Array.from({ length: 30 }, (_, i) => {
+  const open = 100 + i;
+  const close = open + 2;
+  return [
+    `2026-01-${String((i % 28) + 1).padStart(2, "0")}`,
+    open,
+    close + 1,
+    open - 1,
+    close,
+    1000 + i
+  ].join(",");
+});
 
 const validCSV = [
   "date,open,high,low,close,volume",
   ...validRows
 ].join("\n");
 
-// 1. Valid CSV
+// 1
 test("Valid 30-row CSV", () => {
   const result = parseHistoricalCSV(validCSV);
-
-  assert(result.status === "OK", "Status should be OK");
-  assert(result.validRows === 30, "Should contain 30 valid rows");
+  assert(result.status === "OK", "Expected OK");
+  assert(result.validRows === 30, "Expected 30 valid rows");
   assert(result.candles.length === 30, "Candle count mismatch");
 });
 
-// 2. Empty CSV
+// 2
 test("Empty CSV rejection", () => {
   let thrown = false;
-
-  try {
-    parseHistoricalCSV("");
-  } catch {
-    thrown = true;
-  }
-
-  assert(thrown, "Empty CSV should throw an error");
+  try { parseHistoricalCSV(""); } catch { thrown = true; }
+  assert(thrown, "Empty CSV should throw");
 });
 
-// 3. Missing required columns
+// 3
 test("Missing required columns", () => {
   let thrown = false;
-
   try {
     parseHistoricalCSV("date,open,close\n2026-01-01,100,105");
-  } catch {
-    thrown = true;
-  }
-
-  assert(thrown, "Missing columns should throw an error");
+  } catch { thrown = true; }
+  assert(thrown, "Missing columns should throw");
 });
 
-// 4. Invalid OHLC row
+// 4
 test("Invalid OHLC values", () => {
   const csv = [
     "date,open,high,low,close,volume",
     "2026-01-01,100,90,95,105,1000"
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
-
-  assert(result.status === "INVALID", "Should be INVALID");
-  assert(result.invalidRows === 1, "Should detect one invalid row");
+  assert(result.status === "INVALID", "Expected INVALID");
+  assert(result.invalidRows === 1, "Expected one invalid row");
 });
 
-// 5. Invalid numeric value
+// 5
 test("Invalid numeric value", () => {
   const csv = [
     "date,open,high,low,close,volume",
     "2026-01-01,ABC,110,90,105,1000"
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
-
-  assert(result.errorCount === 1, "Should detect numeric error");
+  assert(result.errorCount === 1, "Expected numeric error");
 });
 
-// 6. Negative volume
+// 6
 test("Negative volume rejection", () => {
   const csv = [
     "date,open,high,low,close,volume",
     "2026-01-01,100,110,90,105,-100"
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
-
   assert(result.status === "INVALID", "Negative volume should fail");
 });
 
-// 7. Missing volume column
+// 7
 test("Optional volume column", () => {
-  const csv = [
+  const rows = validRows.map(row =>
+    row.split(",").slice(0, 5).join(",")
+  );
+  const result = parseHistoricalCSV([
     "date,open,high,low,close",
-    ...validRows.map(row => row.split(",").slice(0, 5).join(","))
-  ].join("\n");
-
-  const result = parseHistoricalCSV(csv);
-
-  assert(result.status === "OK", "CSV without volume should pass");
+    ...rows
+  ].join("\n"));
+  assert(result.status === "OK", "Missing volume should pass");
   assert(result.candles[0].volume === 0, "Volume should default to zero");
 });
 
-// 8. Header normalization
-test("Header normalization", () => {
+// 8
+test("Header normalization and aliases", () => {
   const csv = [
     "Date Time,Open,High,Low,Closing Price,Volume",
     ...validRows
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
-
   assert(result.status === "OK", "Normalized headers should work");
 });
 
-// 9. Duplicate columns
+// 9
 test("Duplicate required columns", () => {
   let thrown = false;
-
   try {
     parseHistoricalCSV(
       "date,open,o,high,low,close\n2026-01-01,100,100,110,90,105"
     );
-  } catch {
-    thrown = true;
-  }
-
-  assert(thrown, "Duplicate open columns should fail");
+  } catch { thrown = true; }
+  assert(thrown, "Duplicate open columns should throw");
 });
 
-// 10. Invalid date
+// 10
 test("Invalid date rejection", () => {
   const csv = [
     "date,open,high,low,close,volume",
     "not-a-date,100,110,90,105,1000"
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
-
   assert(result.status === "INVALID", "Invalid date should fail");
 });
 
-// 11. Quoted numeric values
+// 11
 test("Quoted numeric values", () => {
-  const csv = [
+  const rows = validRows.map(row => {
+    const values = row.split(",");
+    values[1] = `"${values[1]}"`;
+    return values.join(",");
+  });
+  const result = parseHistoricalCSV([
     "date,open,high,low,close,volume",
-    ...validRows.map(row =>
-      row.split(",").map((value, index) =>
-        index === 1 ? `"${value}"` : value
-      ).join(",")
-    )
-  ].join("\n");
-
-  const result = parseHistoricalCSV(csv);
-
+    ...rows
+  ].join("\n"));
   assert(result.status === "OK", "Quoted numbers should work");
 });
 
-// 12. Column count mismatch
+// 12
 test("Column count mismatch", () => {
   const csv = [
     "date,open,high,low,close,volume",
     "2026-01-01,100,110,90,105"
   ].join("\n");
-
   const result = parseHistoricalCSV(csv);
+  assert(result.status === "INVALID", "Mismatch should fail");
+});
 
-  assert(result.status === "INVALID", "Mismatched columns should fail");
+// 13
+test("UTF-8 BOM support", () => {
+  const result = parseHistoricalCSV("\uFEFF" + validCSV);
+  assert(result.status === "OK", "BOM should be supported");
+});
+
+// 14
+test("Quoted comma inside field", () => {
+  const csv = [
+    'date,open,high,low,close,volume,note',
+    ...validRows.map(row => `${row},"market, data"`)
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "OK", "Quoted comma should work");
+});
+
+// 15
+test("Escaped quotes inside field", () => {
+  const csv = [
+    'date,open,high,low,close,volume,note',
+    ...validRows.map(row => `${row},"say ""hello"""`)
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "OK", "Escaped quotes should work");
+});
+
+// 16
+test("Multiline quoted field", () => {
+  const csv = [
+    'date,open,high,low,close,volume,note',
+    ...validRows.map(row => `${row},"first line\nsecond line"`)
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "OK", "Multiline field should work");
+});
+
+// 17
+test("Unclosed quoted field rejection", () => {
+  let thrown = false;
+  try {
+    parseHistoricalCSV(
+      'date,open,high,low,close,volume,note\n' +
+      '2026-01-01,100,110,90,105,1000,"unfinished'
+    );
+  } catch { thrown = true; }
+  assert(thrown, "Unclosed quote should throw");
+});
+
+// 18
+test("Minimum 30 candle validation", () => {
+  const csv = [
+    "date,open,high,low,close,volume",
+    ...validRows.slice(0, 29)
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "INVALID", "29 rows should be INVALID");
+  assert(result.validRows === 29, "Expected 29 valid rows");
+});
+
+// 19
+test("Missing date column is allowed", () => {
+  const rows = validRows.map(row =>
+    row.split(",").slice(1).join(",")
+  );
+  const result = parseHistoricalCSV([
+    "open,high,low,close,volume",
+    ...rows
+  ].join("\n"));
+  assert(result.status === "OK", "Date column is optional");
+  assert(result.candles[0].date === "", "Date should be empty");
+});
+
+// 20
+test("Zero price rejection", () => {
+  const csv = [
+    "date,open,high,low,close,volume",
+    "2026-01-01,0,110,90,105,1000"
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "INVALID", "Zero price should fail");
+});
+
+// 21
+test("Invalid rows are counted", () => {
+  const csv = [
+    "date,open,high,low,close,volume",
+    ...validRows,
+    "2026-01-01,ABC,110,90,105,1000"
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.validRows === 30, "Valid rows mismatch");
+  assert(result.invalidRows === 1, "Invalid rows mismatch");
+  assert(result.totalRows === 31, "Total rows mismatch");
 });
 
 // Final report
