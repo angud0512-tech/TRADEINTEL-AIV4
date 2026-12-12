@@ -12,6 +12,7 @@ import {
   detectSignalConflict,
   detectDataCaution,
   compareTimeframes,
+  resampleHistoricalCandles,
   analyzeDataQuality,
   compareHistoricalPatterns,
   calculatePerformanceMetrics,
@@ -390,17 +391,67 @@ function App() {
   // ==================================================
 
   const multiTimeframe = useMemo(() => {
-    const analyses = timeframes.map(tf => {
-      const data = buildDemoCandles(instrument, tf);
-
-      return analyzeMarket(
-        data,
-        `SYNTHETIC DEMO ${tf}`
+    if (!isHistoricalMode) {
+      const analyses = timeframes.map(tf =>
+        analyzeMarket(
+          buildDemoCandles(instrument, tf),
+          `SYNTHETIC DEMO ${tf}`
+        )
       );
+      const comparison = compareTimeframes(analyses);
+      return {
+        ...comparison,
+        rows: timeframes.map((tf, index) => ({
+          timeframe: tf,
+          status: analyses[index]?.status || "UNAVAILABLE",
+          trend: analyses[index]?.market?.trend || "N/A",
+          candleCount: buildDemoCandles(instrument, tf).length
+        })),
+        dataSource: "SYNTHETIC DEMO DATA",
+        note: "Demo mode uses synthetic samples. Imported CSV is not active."
+      };
+    }
+
+    const analyses = [];
+    const rows = timeframes.map(tf => {
+      const resampled = resampleHistoricalCandles(
+        historical,
+        timeframeMinutes[tf]
+      );
+
+      const result = resampled.status === "OK"
+        ? analyzeMarket(
+            resampled.candles,
+            `IMPORTED HISTORICAL CSV ${tf}`
+          )
+        : {
+            status: resampled.status,
+            message: resampled.message
+          };
+
+      analyses.push(result);
+
+      return {
+        timeframe: tf,
+        status: result.status,
+        trend: result.market?.trend || "N/A",
+        candleCount: resampled.candles?.length || 0,
+        sourceIntervalMinutes: resampled.sourceIntervalMinutes,
+        message: result.status === "OK"
+          ? resampled.message
+          : (result.message || resampled.message)
+      };
     });
 
-    return compareTimeframes(analyses);
-  }, [instrument]);
+    const comparison = compareTimeframes(analyses);
+
+    return {
+      ...comparison,
+      rows,
+      dataSource: "IMPORTED HISTORICAL CSV",
+      note: "CSV bars are grouped by timestamp into larger timeframes. Finer-than-source timeframes and analyses with fewer than 50 candles are unavailable."
+    };
+  }, [isHistoricalMode, historical, instrument, timeframe]);
 
   // ==================================================
   // 12. ENGINE INFORMATION
@@ -1215,23 +1266,25 @@ function App() {
 
               </div>
 
-              {multiTimeframe.trends?.length > 0 && (
+              {multiTimeframe.rows?.length > 0 && (
                 <DataTable
-                  headers={["Timeframe", "Synthetic Trend Label"]}
+                  headers={["Timeframe", "Status", "Historical Trend", "Candles"]}
                 >
-                  {timeframes.map((tf, index) => (
-                    <tr key={tf}>
-                      <td>{tf}</td>
-                      <td>{multiTimeframe.trends[index] || "N/A"}</td>
+                  {multiTimeframe.rows.map(row => (
+                    <tr key={row.timeframe}>
+                      <td>{row.timeframe}</td>
+                      <td>{row.status}</td>
+                      <td>{row.trend}</td>
+                      <td>{row.candleCount}</td>
                     </tr>
                   ))}
                 </DataTable>
               )}
 
               <p className="tiny muted">
-                Uses synthetic demo samples for each timeframe.
-                It does not compare live market feeds or imported
-                CSV timeframes.
+                Data source: {multiTimeframe.dataSource}.
+                {multiTimeframe.note}
+                {" "}Historical comparison only; not a forecast or trading instruction.
               </p>
 
             </Section>
