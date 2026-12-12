@@ -1061,6 +1061,9 @@ export function analyzeHistoricalDrawdown(candles = []) {
     return {
       status: "INSUFFICIENT_DATA",
       maxDrawdown: null,
+      currentDrawdown: null,
+      episodeCount: 0,
+      values: [],
       drawdowns: []
     };
   }
@@ -1078,7 +1081,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
   candles.forEach((candle, index) => {
     const close = Number(candle.close);
 
-    if (close > peak) {
+    if (close >= peak) {
       if (activeEpisode) {
         activeEpisode.recoveryIndex = index;
         activeEpisode.recovered = true;
@@ -1091,10 +1094,11 @@ export function analyzeHistoricalDrawdown(candles = []) {
     }
 
     const drawdown = peak > 0
-      ? (peak - close) / peak * 100
+      ? ((peak - close) / peak) * 100
       : 0;
 
-    values.push(round(drawdown, 4));
+    const roundedDrawdown = round(drawdown, 4);
+    values.push(roundedDrawdown);
 
     if (drawdown > maxDrawdown) {
       maxDrawdown = drawdown;
@@ -1108,13 +1112,13 @@ export function analyzeHistoricalDrawdown(candles = []) {
         troughIndex: index,
         peakPrice: peak,
         troughPrice: close,
-        maxDrawdown: round(drawdown, 4),
+        maxDrawdown: roundedDrawdown,
         recovered: false,
         recoveryIndex: null
       };
     } else if (drawdown > 0 && activeEpisode) {
       if (drawdown > activeEpisode.maxDrawdown) {
-        activeEpisode.maxDrawdown = round(drawdown, 4);
+        activeEpisode.maxDrawdown = roundedDrawdown;
         activeEpisode.troughIndex = index;
         activeEpisode.troughPrice = close;
       }
@@ -1134,9 +1138,11 @@ export function analyzeHistoricalDrawdown(candles = []) {
     values,
     episodeCount: drawdowns.length,
     drawdowns,
-    disclaimer: "Price drawdown is measured from prior closing-price peaks. It is not a portfolio result."
+    disclaimer:
+      "Price drawdown is measured from prior closing-price peaks. It is not a portfolio result."
   };
 }
+
 
 // ==================================================
 // 23. V17 TREND EFFICIENCY
