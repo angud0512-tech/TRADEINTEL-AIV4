@@ -943,10 +943,14 @@ export function detectDataCaution(analysis) {
     !analysis.market ||
     typeof analysis.market !== "object"
   ) {
+    const reasons = ["Insufficient or invalid market data"];
+
     return {
       status: "CAUTION",
-      cautionCount: 1,
-      reasons: ["Insufficient or invalid market data"]
+      cautionCount: reasons.length,
+      reasons,
+      message: reasons[0],
+      disclaimer: "Educational data-quality check only."
     };
   }
 
@@ -973,14 +977,13 @@ export function detectDataCaution(analysis) {
     reasons.push("VWAP unavailable");
   }
 
-  if (reasons.length === 0) {
-    reasons.push("No basic data-quality warning detected");
-  }
-
   return {
-    status: "OK",
+    status: reasons.length ? "CAUTION" : "OK",
     cautionCount: reasons.length,
     reasons,
+    message: reasons.length
+      ? "Historical observations require review."
+      : "No basic data-quality warning detected",
     disclaimer: "Educational data-quality check only."
   };
 }
@@ -1509,21 +1512,29 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
     !validCandleArray(candles) ||
     !Number.isInteger(period) ||
     period < 1 ||
-    candles.length < period
+    candles.length <= period
   ) {
     return {
       status: "INSUFFICIENT_DATA",
+      period,
+      values: [],
       averageVolume: null,
       latestVolume: null,
-      volumeRatio: null
+      volumeRatio: null,
+      comparison: "UNAVAILABLE",
+      totalVolume: null,
+      zeroVolumeCount: 0,
+      missingVolumeCount: 0
     };
   }
 
   const volumes = candles.map(getVolumeValue);
   const averageSeries = Array(candles.length).fill(null);
 
-  for (let i = period - 1; i < candles.length; i++) {
-    const window = volumes.slice(i - period + 1, i);
+  // For each candle, compare its volume with the PREVIOUS `period`
+  // candles. The current candle is deliberately excluded.
+  for (let i = period; i < candles.length; i++) {
+    const window = volumes.slice(i - period, i);
 
     if (window.some(value => value === null)) continue;
 
@@ -1533,24 +1544,17 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
 
   const latestVolume = volumes[volumes.length - 1];
   const averageVolume = averageSeries[averageSeries.length - 1];
+  const knownVolumes = volumes.filter(value => value !== null);
+  const missingVolumeCount = volumes.length - knownVolumes.length;
+  const totalVolume = knownVolumes.length
+    ? knownVolumes.reduce((sum, value) => sum + value, 0)
+    : null;
+  const zeroVolumeCount = knownVolumes.filter(value => value === 0).length;
 
-  if (latestVolume === null || !Number.isFinite(averageVolume)) {
-    return {
-      status: "UNAVAILABLE",
-      period,
-      values: averageSeries,
-      latestVolume,
-      averageVolume: null,
-      volumeRatio: null,
-      comparison: "UNAVAILABLE",
-      totalVolume: null,
-      zeroVolumeCount: volumes.filter(value => value === 0).length,
-      disclaimer:
-        "Volume statistics require complete volume data for the selected window."
-    };
-  }
+  const hasComparableValues =
+    latestVolume !== null && Number.isFinite(averageVolume);
 
-  const ratio = averageVolume > 0
+  const ratio = hasComparableValues && averageVolume > 0
     ? latestVolume / averageVolume
     : null;
 
@@ -1566,21 +1570,23 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
     }
   }
 
-  const knownVolumes = volumes.filter(value => value !== null);
-
   return {
-    status: "OK",
+    status: missingVolumeCount > 0 || !hasComparableValues
+      ? "PARTIAL"
+      : "OK",
     period,
     values: averageSeries,
     latestVolume,
-    averageVolume: round(averageVolume, 2),
+    averageVolume: Number.isFinite(averageVolume)
+      ? round(averageVolume, 2)
+      : null,
     volumeRatio: ratio === null ? null : round(ratio, 4),
     comparison,
-    totalVolume: knownVolumes.reduce((sum, value) => sum + value, 0),
-    zeroVolumeCount: knownVolumes.filter(value => value === 0).length,
-    missingVolumeCount: volumes.filter(value => value === null).length,
+    totalVolume,
+    zeroVolumeCount,
+    missingVolumeCount,
     disclaimer:
-      "Volume comparisons depend on the quality and consistency of the supplied dataset."
+      "Volume comparisons use the previous complete period. Missing volume is unavailable, not zero."
   };
 }
 

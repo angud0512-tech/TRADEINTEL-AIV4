@@ -298,6 +298,8 @@ test("Signal conflict detection", () => {
 test("Data caution detection", () => {
   const result = detectDataCaution(analysis);
   assertEqual(result.status, "OK", "Data caution status");
+  assertEqual(result.cautionCount, 0, "No-caution count must be zero");
+  assertEqual(result.reasons.length, 0, "No-caution reasons must be empty");
 });
 
 test("Multi-timeframe comparison", () => {
@@ -443,6 +445,30 @@ test("Historical volume analysis", () => {
   assertEqual(result.status, "OK", "Volume analysis status");
   assertFinite(result.latestVolume, "Latest volume should be finite");
   assertFinite(result.averageVolume, "Average volume should be finite");
+});
+
+test("Historical volume uses previous full period", () => {
+  const sample = candles.slice(0, 4).map((candle, index) => ({
+    ...candle,
+    volume: [10, 20, 30, 40][index]
+  }));
+  const result = analyzeHistoricalVolume(sample, 2);
+  assertEqual(result.averageVolume, 25, "Previous two-candle average");
+  assertEqual(result.latestVolume, 40, "Latest candle volume");
+  assertEqual(result.volumeRatio, 1.6, "Latest-to-average ratio");
+});
+
+test("Historical volume preserves totals when latest volume is missing", () => {
+  const sample = candles.slice(0, 4).map((candle, index) => ({
+    ...candle,
+    volume: index === 3 ? null : [10, 20, 30, 40][index]
+  }));
+  const result = analyzeHistoricalVolume(sample, 2);
+  assertEqual(result.status, "PARTIAL", "Missing latest volume status");
+  assertEqual(result.latestVolume, null, "Missing latest volume remains null");
+  assertEqual(result.averageVolume, 25, "Previous average remains available");
+  assertEqual(result.totalVolume, 60, "Known volume total is preserved");
+  assertEqual(result.missingVolumeCount, 1, "Missing volume count");
 });
 
 test("Historical volume zero-volume dataset", () => {

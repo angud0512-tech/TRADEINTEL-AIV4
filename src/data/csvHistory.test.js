@@ -138,6 +138,15 @@ test("Invalid date rejection", () => {
   assert(result.status === "INVALID", "Invalid date should fail");
 });
 
+test("Impossible ISO calendar date rejection", () => {
+  const csv = [
+    "date,open,high,low,close,volume",
+    "2026-02-30,100,110,90,105,1000"
+  ].join("\n");
+  const result = parseHistoricalCSV(csv);
+  assert(result.status === "INVALID", "Impossible calendar date should fail");
+});
+
 // 11
 test("Quoted numeric values", () => {
   const rows = validRows.map(row => {

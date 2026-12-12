@@ -95,7 +95,36 @@ function parseCSVRecords(text) {
 function isValidDate(value) {
   if (!value) return true;
 
-  return Number.isFinite(Date.parse(value));
+  const input = String(value).trim();
+
+  // Reject impossible ISO calendar dates instead of allowing Date.parse()
+  // to normalize values such as February 30 into a different date.
+  const isoMatch = input.match(
+    /^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?)?$/
+  );
+
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    const hour = Number(isoMatch[4] || 0);
+    const minute = Number(isoMatch[5] || 0);
+    const second = Number(isoMatch[6] || 0);
+    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      calendarDate.getUTCFullYear() !== year ||
+      calendarDate.getUTCMonth() !== month - 1 ||
+      calendarDate.getUTCDate() !== day ||
+      hour > 23 ||
+      minute > 59 ||
+      second > 59
+    ) {
+      return false;
+    }
+  }
+
+  return Number.isFinite(Date.parse(input));
 }
 
 // ==================================================
