@@ -1186,7 +1186,9 @@ function App() {
                   ))}
                 </ul>
               ) : (
-                <EmptyState message="No caution details available." />
+                <EmptyState
+                  message={caution.message || "No historical caution detected."}
+                />
               )}
 
             </Section>
