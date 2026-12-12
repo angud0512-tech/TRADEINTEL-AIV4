@@ -1,5 +1,5 @@
 
-// TRADEINTEL AI V15
+// TRADEINTEL AI V17
 // Market Engine Test Suite
 // Educational / Historical Data Only
 
@@ -25,7 +25,13 @@ import {
   analyzeHistoricalRange,
   getEngineInfo,
   isValidNumber,
-  isValidCandle
+  isValidCandle,
+  calculateRollingVolatility,
+  analyzeHistoricalDrawdown,
+  calculateTrendEfficiency,
+  analyzeHistoricalVolume,
+  validateHistoricalDataset,
+  buildHistoricalStatistics
 } from "./marketEngine.js";
 
 // ==========================================
@@ -77,16 +83,8 @@ const candles = Array.from({ length: 120 }, (_, i) => {
 const prices = candles.map(candle => candle.close);
 
 const returns = [
-  1.2,
-  -0.5,
-  0.8,
-  -0.3,
-  1.5,
-  -0.7,
-  0.4,
-  0.9,
-  -0.2,
-  0.6
+  1.2, -0.5, 0.8, -0.3, 1.5,
+  -0.7, 0.4, 0.9, -0.2, 0.6
 ];
 
 // ==========================================
@@ -160,10 +158,7 @@ test("Bollinger Bands calculation", () => {
 // MARKET ANALYSIS TESTS
 // ==========================================
 
-const analysis = analyzeMarket(
-  candles,
-  "TEST HISTORICAL DATA"
-);
+const analysis = analyzeMarket(candles, "TEST HISTORICAL DATA");
 
 test("Market analysis", () => {
   assert(analysis !== undefined, "Analysis missing");
@@ -241,12 +236,62 @@ test("Engine information", () => {
 });
 
 // ==========================================
+// V17 ADVANCED HISTORICAL TESTS
+// ==========================================
+
+test("Rolling volatility calculation", () => {
+  const result = calculateRollingVolatility(candles, 20);
+
+  assert(result !== undefined, "Volatility result missing");
+  assert(typeof result === "object", "Invalid volatility result");
+  assert(Array.isArray(result.values), "Volatility values missing");
+  assert(result.values.length === candles.length, "Volatility length mismatch");
+});
+
+test("Historical drawdown analysis", () => {
+  const result = analyzeHistoricalDrawdown(candles);
+
+  assert(result !== undefined, "Drawdown result missing");
+  assert(typeof result === "object", "Invalid drawdown result");
+  assert(Array.isArray(result.values), "Drawdown values missing");
+  assert(result.values.length === candles.length, "Drawdown length mismatch");
+});
+
+test("Trend efficiency calculation", () => {
+  const result = calculateTrendEfficiency(candles, 20);
+
+  assert(result !== undefined, "Trend efficiency missing");
+  assert(typeof result === "object", "Invalid trend efficiency result");
+});
+
+test("Historical volume analysis", () => {
+  const result = analyzeHistoricalVolume(candles, 20);
+
+  assert(result !== undefined, "Volume analysis missing");
+  assert(typeof result === "object", "Invalid volume analysis");
+});
+
+test("Historical dataset validation", () => {
+  const result = validateHistoricalDataset(candles);
+
+  assert(result !== undefined, "Dataset validation missing");
+  assert(typeof result === "object", "Invalid dataset validation");
+});
+
+test("Historical statistics builder", () => {
+  const result = buildHistoricalStatistics(candles);
+
+  assert(result !== undefined, "Historical statistics missing");
+  assert(typeof result === "object", "Invalid historical statistics");
+});
+
+// ==========================================
 // FINAL REPORT
 // ==========================================
 
 console.log("");
 console.log("==================================");
-console.log("TRADEINTEL AI V15 TEST REPORT");
+console.log("TRADEINTEL AI V17 TEST REPORT");
 console.log("==================================");
 console.log("TOTAL TESTS:", passed + failed);
 console.log("PASSED:", passed);
@@ -260,4 +305,4 @@ if (failed > 0) {
 }
 
 console.log("ALL TESTS PASSED");
-console.log("V15 ENGINE TEST COMPLETED");
+console.log("V17 ENGINE TEST COMPLETED");
