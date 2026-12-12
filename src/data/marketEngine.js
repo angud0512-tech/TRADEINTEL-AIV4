@@ -1387,7 +1387,6 @@ export function buildHistoricalStatistics(candles = []) {
     };
   }
 
-  const opens = candles.map(c => Number(c.open));
   const highs = candles.map(c => Number(c.high));
   const lows = candles.map(c => Number(c.low));
   const closes = candles.map(c => Number(c.close));
@@ -1399,60 +1398,87 @@ export function buildHistoricalStatistics(candles = []) {
   const highest = Math.max(...highs);
   const lowest = Math.min(...lows);
 
+  const averageClose =
+    closes.reduce((sum, value) => sum + value, 0) / closes.length;
+
   const returns = closes.slice(1).map((close, index) => {
     const previous = closes[index];
     return previous > 0
-      ? (close - previous) / previous * 100
+      ? ((close - previous) / previous) * 100
       : 0;
   });
 
-  const averageReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
+  const averageReturn =
+    returns.reduce((sum, value) => sum + value, 0) / returns.length;
 
-  const returnVariance = returns.reduce(
-    (sum, value) => sum + Math.pow(value - averageReturn, 2),
-    0
-  ) / returns.length;
+  const returnVariance =
+    returns.reduce(
+      (sum, value) => sum + Math.pow(value - averageReturn, 2),
+      0
+    ) / returns.length;
 
-  const averageVolume = volumes.reduce((a, b) => a + b, 0) / volumes.length;
+  const averageVolume =
+    volumes.reduce((sum, value) => sum + value, 0) / volumes.length;
 
   const positiveReturns = returns.filter(value => value > 0).length;
   const negativeReturns = returns.filter(value => value < 0).length;
+  const flatReturns = returns.length - positiveReturns - negativeReturns;
 
   const rangePercent = lowest > 0
-    ? (highest - lowest) / lowest * 100
+    ? ((highest - lowest) / lowest) * 100
     : null;
 
   const changePercent = firstClose > 0
-    ? (lastClose - firstClose) / firstClose * 100
+    ? ((lastClose - firstClose) / firstClose) * 100
     : null;
 
   return {
     status: "OK",
     candleCount: candles.length,
+    totalCandles: candles.length,
+
     firstClose,
     lastClose,
     highest,
     lowest,
+    averageClose: round(averageClose, 4),
+
     absoluteRange: highest - lowest,
     rangePercent: rangePercent === null ? null : round(rangePercent, 4),
-    historicalChangePercent: changePercent === null ? null : round(changePercent, 4),
+
+    historicalChangePercent:
+      changePercent === null ? null : round(changePercent, 4),
+
     averageReturn: round(averageReturn, 6),
     returnVolatility: round(Math.sqrt(returnVariance), 6),
+
     averageVolume: round(averageVolume, 2),
-    totalVolume: volumes.reduce((a, b) => a + b, 0),
+    totalVolume: volumes.reduce((sum, value) => sum + value, 0),
+
     positiveReturnCount: positiveReturns,
     negativeReturnCount: negativeReturns,
-    flatReturnCount: returns.length - positiveReturns - negativeReturns,
-    positiveReturnPercent: round(positiveReturns / returns.length * 100, 2),
-    negativeReturnPercent: round(negativeReturns / returns.length * 100, 2),
+    flatReturnCount: flatReturns,
+
+    positiveReturnPercent:
+      round((positiveReturns / returns.length) * 100, 2),
+
+    negativeReturnPercent:
+      round((negativeReturns / returns.length) * 100, 2),
+
     averageCandleRange: round(
-      highs.reduce((sum, high, index) => sum + high - lows[index], 0) / candles.length,
+      highs.reduce((sum, high, index) => sum + high - lows[index], 0) /
+        candles.length,
       4
     ),
+
     dataQuality: analyzeDataQuality(candles),
-    disclaimer: "Descriptive statistics of the supplied historical sample only. Not a forecast."
+
+    disclaimer:
+      "Descriptive statistics of the supplied historical sample only. Not a forecast."
   };
 }
+
+
 
 // ==================================================
 // 27. ENGINE INFORMATION
