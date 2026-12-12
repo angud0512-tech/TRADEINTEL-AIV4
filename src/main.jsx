@@ -30,7 +30,7 @@ import { detectCandlePatterns } from "./data/patternEngine.js";
 import HistoricalChart from "./HistoricalChart.jsx";
 
 // ==================================================
-// CONFIGURATION
+// 1. CONFIGURATION
 // ==================================================
 
 const instruments = [
@@ -48,6 +48,15 @@ const timeframes = [
   "1H",
   "1D"
 ];
+
+const timeframeMinutes = {
+  "1m": 1,
+  "3m": 3,
+  "5m": 5,
+  "15m": 15,
+  "1H": 60,
+  "1D": 1440
+};
 
 const tabs = [
   "Overview",
@@ -83,16 +92,35 @@ const modules = [
 ];
 
 // ==================================================
-// HELPERS
+// 2. HELPERS
 // ==================================================
 
 function formatNumber(value, digits = 2) {
-  return Number.isFinite(Number(value))
-    ? Number(value).toLocaleString("en-IN", {
-        maximumFractionDigits: digits,
-        minimumFractionDigits: digits
-      })
-    : "N/A";
+  if (
+    value === null ||
+    value === undefined ||
+    value === "" ||
+    !Number.isFinite(Number(value))
+  ) {
+    return "N/A";
+  }
+
+  return Number(value).toLocaleString("en-IN", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits
+  });
+}
+
+function formatPercent(value, digits = 2) {
+  if (
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(Number(value))
+  ) {
+    return "N/A";
+  }
+
+  return `${formatNumber(value, digits)}%`;
 }
 
 function Metric({ label, value, note }) {
@@ -120,8 +148,34 @@ function EmptyState({ message }) {
   return <p className="muted">{message}</p>;
 }
 
+function StatusLine({ children }) {
+  return (
+    <div className="status-row">
+      <span className="status-dot"></span>
+      {children}
+    </div>
+  );
+}
+
+function DataTable({ headers, children }) {
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            {headers.map(header => (
+              <th key={header}>{header}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 // ==================================================
-// SYNTHETIC DEMO DATA
+// 3. SYNTHETIC DEMO DATA
 // ==================================================
 
 function buildDemoCandles(instrument, timeframe) {
@@ -134,6 +188,8 @@ function buildDemoCandles(instrument, timeframe) {
     FINNIFTY: 25000,
     MIDCPNIFTY: 13000
   }[instrument];
+
+  const intervalMinutes = timeframeMinutes[timeframe] || 5;
 
   return Array.from({ length: 120 }, (_, i) => {
     const trend =
@@ -152,12 +208,15 @@ function buildDemoCandles(instrument, timeframe) {
 
     return {
       date: new Date(
-        Date.UTC(2026, 0, 1) + i * 60000
+        Date.UTC(2026, 0, 1) +
+        i * intervalMinutes * 60000
       ).toISOString(),
+
       open,
       high: Math.max(open, close) + spread,
       low: Math.min(open, close) - spread,
       close,
+
       volume: 1000 + Math.round(
         Math.abs(Math.sin(i * 0.23)) * 5000
       )
@@ -166,7 +225,7 @@ function buildDemoCandles(instrument, timeframe) {
 }
 
 // ==================================================
-// MAIN APP
+// 4. MAIN APP
 // ==================================================
 
 function App() {
@@ -178,31 +237,31 @@ function App() {
   const [activeTab, setActiveTab] = useState("Overview");
   const [isReadingCSV, setIsReadingCSV] = useState(false);
 
-  // Android-compatible file input reference
   const csvInputRef = useRef(null);
 
-  // ------------------------------------------------
-  // DATA SOURCE
-  // ------------------------------------------------
+  // ==================================================
+  // 5. DATA SOURCE
+  // ==================================================
 
   const demoCandles = useMemo(
     () => buildDemoCandles(instrument, timeframe),
     [instrument, timeframe]
   );
 
-  const candles =
-    mode === "HISTORICAL" && historical.length
-      ? historical
-      : demoCandles;
+  const isHistoricalMode =
+    mode === "HISTORICAL" && historical.length > 0;
 
-  const source =
-    mode === "HISTORICAL" && historical.length
-      ? "IMPORTED HISTORICAL CSV"
-      : "SYNTHETIC DEMO DATA";
+  const candles = isHistoricalMode
+    ? historical
+    : demoCandles;
 
-  // ------------------------------------------------
-  // EXISTING MARKET ENGINE
-  // ------------------------------------------------
+  const source = isHistoricalMode
+    ? "IMPORTED HISTORICAL CSV"
+    : "SYNTHETIC DEMO DATA";
+
+  // ==================================================
+  // 6. CORE MARKET ENGINE
+  // ==================================================
 
   const analysis = useMemo(
     () => analyzeMarket(candles, source),
@@ -249,15 +308,27 @@ function App() {
     [candles]
   );
 
+  // ==================================================
+  // 7. HISTORICAL PATTERN COMPARISON
+  // ==================================================
+
   const patternComparison = useMemo(
     () => compareHistoricalPatterns(candles, 30),
     [candles]
   );
 
+  // ==================================================
+  // 8. HISTORICAL RANGE
+  // ==================================================
+
   const rangeStudy = useMemo(
     () => analyzeHistoricalRange(candles),
     [candles]
   );
+
+  // ==================================================
+  // 9. HISTORICAL PERFORMANCE STATISTICS
+  // ==================================================
 
   const performance = useMemo(() => {
     const returns = [];
@@ -266,7 +337,11 @@ function App() {
       const previous = Number(candles[i - 1].close);
       const current = Number(candles[i].close);
 
-      if (previous > 0 && Number.isFinite(current)) {
+      if (
+        Number.isFinite(previous) &&
+        Number.isFinite(current) &&
+        previous > 0
+      ) {
         returns.push(
           ((current - previous) / previous) * 100
         );
@@ -276,9 +351,9 @@ function App() {
     return calculatePerformanceMetrics(returns);
   }, [candles]);
 
-  // ------------------------------------------------
-  // V17 HISTORICAL ENGINE
-  // ------------------------------------------------
+  // ==================================================
+  // 10. V17 HISTORICAL ANALYTICS
+  // ==================================================
 
   const rollingVolatility = useMemo(
     () => calculateRollingVolatility(candles, 20),
@@ -310,33 +385,40 @@ function App() {
     [candles]
   );
 
-  // ------------------------------------------------
-  // MULTI-TIMEFRAME COMPARISON
-  // ------------------------------------------------
+  // ==================================================
+  // 11. MULTI-TIMEFRAME COMPARISON
+  // ==================================================
 
   const multiTimeframe = useMemo(() => {
     const analyses = timeframes.map(tf => {
       const data = buildDemoCandles(instrument, tf);
-      return analyzeMarket(data, "SYNTHETIC DEMO");
+
+      return analyzeMarket(
+        data,
+        `SYNTHETIC DEMO ${tf}`
+      );
     });
 
     return compareTimeframes(analyses);
   }, [instrument]);
+
+  // ==================================================
+  // 12. ENGINE INFORMATION
+  // ==================================================
 
   const engineInfo = useMemo(
     () => getEngineInfo(),
     []
   );
 
-  // ------------------------------------------------
-  // CSV FILE PICKER
-  // ------------------------------------------------
+  // ==================================================
+  // 13. CSV FILE PICKER
+  // ==================================================
 
   function openCSVPicker() {
     setUploadResult(null);
     setActiveTab("Historical Study");
 
-    // Must be triggered directly by a user click
     if (csvInputRef.current) {
       csvInputRef.current.click();
     } else {
@@ -347,18 +429,15 @@ function App() {
     }
   }
 
-  // ------------------------------------------------
-  // CSV IMPORT
-  // ------------------------------------------------
+  // ==================================================
+  // 14. CSV IMPORT
+  // ==================================================
 
   function handleCSVUpload(event) {
     const file = event.target.files?.[0];
 
-    if (!file) {
-      return;
-    }
+    if (!file) return;
 
-    // Reset input so the same file can be selected again
     event.target.value = "";
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -369,9 +448,7 @@ function App() {
       return;
     }
 
-    if (isReadingCSV) {
-      return;
-    }
+    if (isReadingCSV) return;
 
     setIsReadingCSV(true);
 
@@ -389,7 +466,10 @@ function App() {
 
         setUploadResult(result);
 
-        if (result.status === "OK" && result.candles?.length) {
+        if (
+          result.status === "OK" &&
+          result.candles?.length
+        ) {
           setHistorical(result.candles);
           setMode("HISTORICAL");
           setActiveTab("Historical Study");
@@ -434,6 +514,10 @@ function App() {
     }
   }
 
+  // ==================================================
+  // 15. DEMO MODE
+  // ==================================================
+
   function useDemoData() {
     setMode("DEMO");
     setHistorical([]);
@@ -441,18 +525,21 @@ function App() {
     setIsReadingCSV(false);
   }
 
-  // ------------------------------------------------
-  // DASHBOARD
-  // ------------------------------------------------
+  // ==================================================
+  // 16. DASHBOARD
+  // ==================================================
 
   return (
     <div className="app-shell">
+
+      {/* HEADER */}
 
       <header className="topbar">
         <div>
           <div className="brand">
             TRADEINTEL <b>AI</b>
           </div>
+
           <div className="subbrand">
             ADVANCED MARKET INTELLIGENCE PLATFORM
           </div>
@@ -465,10 +552,16 @@ function App() {
 
       <main>
 
+        {/* WELCOME */}
+
         <div className="welcome">
           <div>
-            <p className="eyebrow">MARKET INTELLIGENCE SYSTEM</p>
+            <p className="eyebrow">
+              MARKET INTELLIGENCE SYSTEM
+            </p>
+
             <h1>Market Dashboard</h1>
+
             <p className="muted">
               Historical market analysis and data intelligence.
             </p>
@@ -541,13 +634,23 @@ function App() {
 
           <div className="spot-line">
             <span>Last historical close</span>
+
             <strong>
               {analysis.status === "OK"
                 ? formatNumber(analysis.price)
                 : "N/A"}
             </strong>
+
             <small>{source}</small>
           </div>
+
+          {isHistoricalMode && (
+            <p className="tiny muted">
+              Imported CSV data is not resampled when the instrument
+              or timeframe selector changes. These selectors only
+              describe the current dashboard selection.
+            </p>
+          )}
 
         </Section>
 
@@ -565,14 +668,18 @@ function App() {
           ))}
         </nav>
 
-        {/* OVERVIEW */}
+        {/* ==================================================
+            OVERVIEW
+        ================================================== */}
 
         {activeTab === "Overview" && (
           <>
+
             <Section title="Market Overview">
 
               {analysis.status === "OK" ? (
                 <div className="metric-grid">
+
                   <Metric
                     label="Market Trend"
                     value={analysis.market.trend}
@@ -596,6 +703,7 @@ function App() {
                     value={regime.regime}
                     note="Historical regime classification"
                   />
+
                 </div>
               ) : (
                 <EmptyState message={analysis.message} />
@@ -607,15 +715,62 @@ function App() {
 
               {analysis.status === "OK" ? (
                 <div className="snapshot-grid">
-                  <Metric label="EMA 20" value={formatNumber(analysis.indicators.ema20)} />
-                  <Metric label="EMA 50" value={formatNumber(analysis.indicators.ema50)} />
-                  <Metric label="RSI 14" value={formatNumber(analysis.indicators.rsi)} />
-                  <Metric label="VWAP" value={formatNumber(analysis.indicators.vwap)} />
-                  <Metric label="MACD" value={formatNumber(analysis.indicators.macd, 3)} />
-                  <Metric label="MACD Signal" value={formatNumber(analysis.indicators.macdSignal, 3)} />
-                  <Metric label="ATR 14" value={formatNumber(analysis.indicators.atr)} />
-                  <Metric label="Bollinger Upper" value={formatNumber(analysis.indicators.bollingerUpper)} />
-                  <Metric label="Bollinger Lower" value={formatNumber(analysis.indicators.bollingerLower)} />
+
+                  <Metric
+                    label="EMA 20"
+                    value={formatNumber(analysis.indicators.ema20)}
+                  />
+
+                  <Metric
+                    label="EMA 50"
+                    value={formatNumber(analysis.indicators.ema50)}
+                  />
+
+                  <Metric
+                    label="RSI 14"
+                    value={formatNumber(analysis.indicators.rsi)}
+                  />
+
+                  <Metric
+                    label="VWAP"
+                    value={formatNumber(analysis.indicators.vwap)}
+                  />
+
+                  <Metric
+                    label="MACD"
+                    value={formatNumber(analysis.indicators.macd, 3)}
+                  />
+
+                  <Metric
+                    label="MACD Signal"
+                    value={formatNumber(analysis.indicators.macdSignal, 3)}
+                  />
+
+                  <Metric
+                    label="MACD Histogram"
+                    value={formatNumber(analysis.indicators.macdHistogram, 3)}
+                  />
+
+                  <Metric
+                    label="ATR 14"
+                    value={formatNumber(analysis.indicators.atr)}
+                  />
+
+                  <Metric
+                    label="Bollinger Upper"
+                    value={formatNumber(analysis.indicators.bollingerUpper)}
+                  />
+
+                  <Metric
+                    label="Bollinger Middle"
+                    value={formatNumber(analysis.indicators.bollingerMiddle)}
+                  />
+
+                  <Metric
+                    label="Bollinger Lower"
+                    value={formatNumber(analysis.indicators.bollingerLower)}
+                  />
+
                 </div>
               ) : (
                 <EmptyState message="Indicator data unavailable." />
@@ -627,30 +782,61 @@ function App() {
 
               <p className="muted">
                 {analysis.status === "OK"
-                  ? `The supplied ${source.toLowerCase()} currently has a ${analysis.market.trend.toLowerCase()} trend classification and ${analysis.market.strength.toLowerCase()} momentum description. These are historical indicator observations, not predictions.`
+                  ? `The supplied ${source.toLowerCase()} has a ${analysis.market.trend.toLowerCase()} trend classification and ${analysis.market.strength.toLowerCase()} momentum description. These are historical observations, not predictions.`
                   : analysis.message}
               </p>
 
-              <div className="status-row">
-                <span className="status-dot"></span>
+              <StatusLine>
                 Data source: {source}
+              </StatusLine>
+
+            </Section>
+
+            <Section title="Data Quality Snapshot">
+
+              <div className="metric-grid">
+
+                <Metric
+                  label="Quality"
+                  value={formatPercent(dataQuality.qualityPercent)}
+                />
+
+                <Metric
+                  label="Valid Candles"
+                  value={dataQuality.valid}
+                />
+
+                <Metric
+                  label="Invalid Candles"
+                  value={dataQuality.invalid}
+                />
+
+                <Metric
+                  label="Total Candles"
+                  value={dataQuality.total}
+                />
+
               </div>
 
             </Section>
 
             <HistoricalChart candles={candles} />
+
           </>
         )}
 
-        {/* HISTORICAL STUDY */}
+        {/* ==================================================
+            HISTORICAL STUDY
+        ================================================== */}
 
         {activeTab === "Historical Study" && (
           <>
+
             <Section title="Historical CSV Data Import">
 
               <p className="muted">
                 Import historical OHLCV data in CSV format.
-                Minimum 30 valid candles are required.
+                Minimum 30 valid candles are required by the CSV importer.
               </p>
 
               <p className="tiny muted">
@@ -665,11 +851,12 @@ function App() {
                   onClick={openCSVPicker}
                   disabled={isReadingCSV}
                 >
-                  {isReadingCSV ? "Reading CSV..." : "Select CSV File"}
+                  {isReadingCSV
+                    ? "Reading CSV..."
+                    : "Select CSV File"}
                 </button>
               </div>
 
-              {/* Keep native input available as a fallback */}
               <div style={{ marginTop: 12 }}>
                 <label>
                   <span className="tiny muted">
@@ -701,24 +888,41 @@ function App() {
               </div>
 
               {uploadResult && (
-                <div className="status-row">
-                  <span className="status-dot"></span>
-                  {uploadResult.message}
-                </div>
-              )}
+                <>
+                  <StatusLine>
+                    {uploadResult.message}
+                  </StatusLine>
 
-              {uploadResult && (
-                <div className="metric-grid">
-                  <Metric label="CSV Status" value={uploadResult.status || "UNKNOWN"} />
-                  <Metric label="Total Rows" value={uploadResult.totalRows ?? 0} />
-                  <Metric label="Valid Rows" value={uploadResult.validRows ?? 0} />
-                  <Metric label="Errors" value={uploadResult.errorCount ?? 0} />
-                </div>
+                  <div className="metric-grid">
+
+                    <Metric
+                      label="CSV Status"
+                      value={uploadResult.status || "UNKNOWN"}
+                    />
+
+                    <Metric
+                      label="Total Rows"
+                      value={uploadResult.totalRows ?? 0}
+                    />
+
+                    <Metric
+                      label="Valid Rows"
+                      value={uploadResult.validRows ?? 0}
+                    />
+
+                    <Metric
+                      label="Errors"
+                      value={uploadResult.errorCount ?? 0}
+                    />
+
+                  </div>
+                </>
               )}
 
               {uploadResult?.errors?.length > 0 && (
                 <>
                   <h3>CSV Validation Errors</h3>
+
                   <ul className="check-list">
                     {uploadResult.errors.map((error, index) => (
                       <li key={index}>{error}</li>
@@ -732,29 +936,118 @@ function App() {
             <Section title="Historical Data Summary">
 
               <div className="metric-grid">
-                <Metric label="Data Source" value={source} />
-                <Metric label="Candles" value={candles.length} />
-                <Metric label="Data Quality" value={`${dataQuality.qualityPercent}%`} />
-                <Metric label="Invalid Rows" value={dataQuality.invalid} />
+
+                <Metric
+                  label="Data Source"
+                  value={source}
+                />
+
+                <Metric
+                  label="Candles"
+                  value={candles.length}
+                />
+
+                <Metric
+                  label="Data Quality"
+                  value={formatPercent(dataQuality.qualityPercent)}
+                />
+
+                <Metric
+                  label="Invalid Rows"
+                  value={dataQuality.invalid}
+                />
+
               </div>
 
             </Section>
 
+            <Section title="Historical Range Study">
+
+              {rangeStudy.status === "OK" ? (
+                <div className="metric-grid">
+
+                  <Metric
+                    label="Highest Price"
+                    value={formatNumber(rangeStudy.highest)}
+                  />
+
+                  <Metric
+                    label="Lowest Price"
+                    value={formatNumber(rangeStudy.lowest)}
+                  />
+
+                  <Metric
+                    label="Absolute Range"
+                    value={formatNumber(rangeStudy.absoluteRange)}
+                  />
+
+                  <Metric
+                    label="Historical Change"
+                    value={formatPercent(rangeStudy.historicalChangePercent)}
+                  />
+
+                  <Metric
+                    label="First Close"
+                    value={formatNumber(rangeStudy.firstClose)}
+                  />
+
+                  <Metric
+                    label="Last Close"
+                    value={formatNumber(rangeStudy.lastClose)}
+                  />
+
+                  <Metric
+                    label="Candle Count"
+                    value={rangeStudy.candleCount}
+                  />
+
+                </div>
+              ) : (
+                <EmptyState message="Insufficient data for historical range study." />
+              )}
+
+              <p className="tiny muted">
+                Range statistics describe the supplied sample only.
+              </p>
+
+            </Section>
+
             <HistoricalChart candles={candles} />
+
           </>
         )}
 
-        {/* INTELLIGENCE */}
+        {/* ==================================================
+            INTELLIGENCE
+        ================================================== */}
 
         {activeTab === "Intelligence" && (
           <>
+
             <Section title="Market Regime Intelligence">
 
               <div className="metric-grid">
-                <Metric label="Regime" value={regime.regime} />
-                <Metric label="Trend" value={regime.trend || "N/A"} />
-                <Metric label="Strength" value={regime.strength || "N/A"} />
-                <Metric label="Volatility" value={regime.volatility || "N/A"} />
+
+                <Metric
+                  label="Regime"
+                  value={regime.regime}
+                />
+
+                <Metric
+                  label="Trend"
+                  value={regime.trend || "N/A"}
+                />
+
+                <Metric
+                  label="Strength"
+                  value={regime.strength || "N/A"}
+                />
+
+                <Metric
+                  label="Volatility"
+                  value={regime.volatility || "N/A"}
+                />
+
               </div>
 
             </Section>
@@ -762,24 +1055,16 @@ function App() {
             <Section title="Historical Price Zones">
 
               {zones.status === "OK" ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Zone</th>
-                        <th>Historical Price</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {zones.zones.map(zone => (
-                        <tr key={zone.name}>
-                          <td>{zone.name}</td>
-                          <td>{formatNumber(zone.price)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  headers={["Zone", "Historical Price"]}
+                >
+                  {zones.zones.map(zone => (
+                    <tr key={zone.name}>
+                      <td>{zone.name}</td>
+                      <td>{formatNumber(zone.price)}</td>
+                    </tr>
+                  ))}
+                </DataTable>
               ) : (
                 <EmptyState message="Insufficient data for price zones." />
               )}
@@ -793,31 +1078,25 @@ function App() {
             <Section title="Support & Resistance">
 
               {supportResistance.status === "OK" ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>Historical Level</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {supportResistance.support.map((value, index) => (
-                        <tr key={`s-${index}`}>
-                          <td>Support {index + 1}</td>
-                          <td>{formatNumber(value)}</td>
-                        </tr>
-                      ))}
+                <DataTable
+                  headers={["Type", "Historical Level"]}
+                >
 
-                      {supportResistance.resistance.map((value, index) => (
-                        <tr key={`r-${index}`}>
-                          <td>Resistance {index + 1}</td>
-                          <td>{formatNumber(value)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                  {supportResistance.support.map((value, index) => (
+                    <tr key={`s-${index}`}>
+                      <td>Support {index + 1}</td>
+                      <td>{formatNumber(value)}</td>
+                    </tr>
+                  ))}
+
+                  {supportResistance.resistance.map((value, index) => (
+                    <tr key={`r-${index}`}>
+                      <td>Resistance {index + 1}</td>
+                      <td>{formatNumber(value)}</td>
+                    </tr>
+                  ))}
+
+                </DataTable>
               ) : (
                 <EmptyState message="Insufficient data for support and resistance." />
               )}
@@ -832,31 +1111,31 @@ function App() {
             <Section title="Swing Point Detection">
 
               <div className="metric-grid">
-                <Metric label="Status" value={swingPoints.status} />
-                <Metric label="Detected Points" value={swingPoints.count ?? 0} />
+
+                <Metric
+                  label="Status"
+                  value={swingPoints.status}
+                />
+
+                <Metric
+                  label="Detected Points"
+                  value={swingPoints.count ?? 0}
+                />
+
               </div>
 
               {swingPoints.points?.length > 0 ? (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Type</th>
-                        <th>Index</th>
-                        <th>Price</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {swingPoints.points.slice(-10).map((point, index) => (
-                        <tr key={index}>
-                          <td>{point.type}</td>
-                          <td>{point.index}</td>
-                          <td>{formatNumber(point.price)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  headers={["Type", "Index", "Price"]}
+                >
+                  {swingPoints.points.slice(-10).map((point, index) => (
+                    <tr key={index}>
+                      <td>{point.type}</td>
+                      <td>{point.index}</td>
+                      <td>{formatNumber(point.price)}</td>
+                    </tr>
+                  ))}
+                </DataTable>
               ) : (
                 <EmptyState message="No swing points detected in this sample." />
               )}
@@ -878,23 +1157,37 @@ function App() {
                 </div>
               ))}
 
+              <p className="tiny muted">
+                Indicator agreement is descriptive and not predictive.
+              </p>
+
             </Section>
 
             <Section title="Data Caution">
 
               <div className="metric-grid">
-                <Metric label="Status" value={caution.status} />
+
+                <Metric
+                  label="Status"
+                  value={caution.status}
+                />
+
                 <Metric
                   label="Caution Count"
                   value={caution.cautionCount ?? caution.reasons?.length ?? 0}
                 />
+
               </div>
 
-              <ul className="check-list">
-                {caution.reasons?.map((reason, index) => (
-                  <li key={index}>{reason}</li>
-                ))}
-              </ul>
+              {caution.reasons?.length > 0 ? (
+                <ul className="check-list">
+                  {caution.reasons.map((reason, index) => (
+                    <li key={index}>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState message="No caution details available." />
+              )}
 
             </Section>
 
@@ -907,46 +1200,79 @@ function App() {
               </p>
 
               <div className="metric-grid">
+
                 <Metric
                   label="Timeframes Compared"
                   value={multiTimeframe.timeframeCount ?? 0}
                 />
-                <Metric label="Status" value={multiTimeframe.status} />
+
+                <Metric
+                  label="Status"
+                  value={multiTimeframe.status}
+                />
+
               </div>
+
+              {multiTimeframe.trends?.length > 0 && (
+                <DataTable
+                  headers={["Timeframe", "Synthetic Trend Label"]}
+                >
+                  {timeframes.map((tf, index) => (
+                    <tr key={tf}>
+                      <td>{tf}</td>
+                      <td>{multiTimeframe.trends[index] || "N/A"}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              )}
 
               <p className="tiny muted">
                 Uses synthetic demo samples for each timeframe.
-                It does not compare live market feeds.
+                It does not compare live market feeds or imported
+                CSV timeframes.
               </p>
 
             </Section>
+
           </>
         )}
 
-        {/* V17 ANALYTICS */}
+        {/* ==================================================
+            V17 ANALYTICS
+        ================================================== */}
 
         {activeTab === "V17 Analytics" && (
           <>
+
             <Section title="V17 Rolling Volatility Analysis">
 
               <div className="metric-grid">
-                <Metric label="Status" value={rollingVolatility.status} />
+
+                <Metric
+                  label="Status"
+                  value={rollingVolatility.status}
+                />
+
                 <Metric
                   label="Latest Volatility"
-                  value={formatNumber(rollingVolatility.latest, 4)}
+                  value={formatNumber(rollingVolatility.latest, 6)}
                 />
+
                 <Metric
                   label="Average Volatility"
-                  value={formatNumber(rollingVolatility.average, 4)}
+                  value={formatNumber(rollingVolatility.average, 6)}
                 />
+
                 <Metric
                   label="Period"
                   value={rollingVolatility.period ?? 20}
                 />
+
               </div>
 
               <p className="tiny muted">
-                {rollingVolatility.method || "Historical percentage-return volatility."}
+                {rollingVolatility.method ||
+                  "Historical percentage-return volatility."}
               </p>
 
             </Section>
@@ -954,19 +1280,27 @@ function App() {
             <Section title="Historical Drawdown Analysis">
 
               <div className="metric-grid">
-                <Metric label="Status" value={drawdownStudy.status} />
+
+                <Metric
+                  label="Status"
+                  value={drawdownStudy.status}
+                />
+
                 <Metric
                   label="Maximum Drawdown"
-                  value={formatNumber(drawdownStudy.maxDrawdown, 4)}
+                  value={formatPercent(drawdownStudy.maxDrawdown, 4)}
                 />
+
                 <Metric
                   label="Current Drawdown"
-                  value={formatNumber(drawdownStudy.currentDrawdown, 4)}
+                  value={formatPercent(drawdownStudy.currentDrawdown, 4)}
                 />
+
                 <Metric
                   label="Drawdown Episodes"
                   value={drawdownStudy.episodeCount ?? 0}
                 />
+
               </div>
 
               <p className="tiny muted">
@@ -979,11 +1313,20 @@ function App() {
             <Section title="Trend Efficiency Analysis">
 
               <div className="metric-grid">
-                <Metric label="Status" value={trendEfficiency.status} />
+
+                <Metric
+                  label="Status"
+                  value={trendEfficiency.status}
+                />
 
                 <Metric
                   label="Efficiency Ratio"
                   value={formatNumber(trendEfficiency.latest, 4)}
+                />
+
+                <Metric
+                  label="Average Efficiency"
+                  value={formatNumber(trendEfficiency.average, 4)}
                 />
 
                 <Metric
@@ -995,6 +1338,7 @@ function App() {
                   label="Description"
                   value={trendEfficiency.description || "N/A"}
                 />
+
               </div>
 
               <p className="tiny muted">
@@ -1007,54 +1351,104 @@ function App() {
             <Section title="Historical Volume Intelligence">
 
               <div className="metric-grid">
-                <Metric label="Status" value={volumeStudy.status} />
+
+                <Metric
+                  label="Status"
+                  value={volumeStudy.status}
+                />
+
                 <Metric
                   label="Latest Volume"
                   value={formatNumber(volumeStudy.latestVolume, 0)}
                 />
+
                 <Metric
                   label="Average Volume"
                   value={formatNumber(volumeStudy.averageVolume, 0)}
                 />
+
                 <Metric
                   label="Volume Ratio"
                   value={formatNumber(volumeStudy.volumeRatio, 3)}
                 />
+
                 <Metric
                   label="Comparison"
                   value={volumeStudy.comparison || "N/A"}
                 />
+
                 <Metric
                   label="Total Volume"
                   value={formatNumber(volumeStudy.totalVolume, 0)}
                 />
+
                 <Metric
                   label="Zero Volume Candles"
                   value={volumeStudy.zeroVolumeCount ?? 0}
                 />
+
+                <Metric
+                  label="Missing Volume Candles"
+                  value={volumeStudy.missingVolumeCount ?? 0}
+                />
+
               </div>
+
+              <p className="tiny muted">
+                Missing volume is treated as unavailable, not as a genuine zero.
+              </p>
 
             </Section>
 
             <Section title="V17 Dataset Validation">
 
               <div className="metric-grid">
+
                 <Metric
                   label="Validation Status"
                   value={datasetValidation.status}
                 />
+
                 <Metric
                   label="Quality Score"
-                  value={`${formatNumber(datasetValidation.qualityPercent, 1)}%`}
+                  value={formatPercent(datasetValidation.qualityPercent, 1)}
                 />
+
                 <Metric
                   label="Valid Candles"
                   value={datasetValidation.valid ?? 0}
                 />
+
                 <Metric
                   label="Invalid Candles"
                   value={datasetValidation.invalid ?? 0}
                 />
+
+                <Metric
+                  label="Total Candles"
+                  value={datasetValidation.total ?? candles.length}
+                />
+
+                <Metric
+                  label="Duplicate Timestamps"
+                  value={datasetValidation.duplicateDateIndexes?.length ?? 0}
+                />
+
+                <Metric
+                  label="Out-of-Order Rows"
+                  value={datasetValidation.outOfOrderIndexes?.length ?? 0}
+                />
+
+                <Metric
+                  label="Invalid Dates"
+                  value={datasetValidation.invalidDateIndexes?.length ?? 0}
+                />
+
+                <Metric
+                  label="Missing Dates"
+                  value={datasetValidation.missingDateIndexes?.length ?? 0}
+                />
+
               </div>
 
               {datasetValidation.warnings?.length > 0 ? (
@@ -1077,6 +1471,7 @@ function App() {
             <Section title="Historical Statistics Builder">
 
               <div className="metric-grid">
+
                 <Metric
                   label="Status"
                   value={historicalStatistics.status}
@@ -1106,6 +1501,32 @@ function App() {
                   label="Average Volume"
                   value={formatNumber(historicalStatistics.averageVolume, 0)}
                 />
+
+                <Metric
+                  label="Total Volume"
+                  value={formatNumber(historicalStatistics.totalVolume, 0)}
+                />
+
+                <Metric
+                  label="Missing Volume"
+                  value={historicalStatistics.missingVolumeCount ?? 0}
+                />
+
+                <Metric
+                  label="Average Candle Range"
+                  value={formatNumber(historicalStatistics.averageCandleRange)}
+                />
+
+                <Metric
+                  label="Historical Change"
+                  value={formatPercent(historicalStatistics.historicalChangePercent)}
+                />
+
+                <Metric
+                  label="Return Volatility"
+                  value={formatNumber(historicalStatistics.returnVolatility, 6)}
+                />
+
               </div>
 
               <p className="tiny muted">
@@ -1115,13 +1536,116 @@ function App() {
 
             </Section>
 
+            <Section title="Historical Performance Intelligence">
+
+              {performance.status === "OK" ? (
+                <div className="metric-grid">
+
+                  <Metric
+                    label="Sample Count"
+                    value={performance.sampleCount}
+                  />
+
+                  <Metric
+                    label="Average Return"
+                    value={formatPercent(performance.averageReturn, 4)}
+                  />
+
+                  <Metric
+                    label="Cumulative Sample Change"
+                    value={formatPercent(performance.cumulativeReturn, 4)}
+                  />
+
+                  <Metric
+                    label="Positive Samples"
+                    value={performance.positiveCount}
+                  />
+
+                  <Metric
+                    label="Negative Samples"
+                    value={performance.negativeCount}
+                  />
+
+                  <Metric
+                    label="Flat Samples"
+                    value={performance.flatCount}
+                  />
+
+                  <Metric
+                    label="Positive Sample Percentage"
+                    value={formatPercent(performance.positivePercentage)}
+                  />
+
+                  <Metric
+                    label="Negative Sample Percentage"
+                    value={formatPercent(performance.negativePercentage)}
+                  />
+
+                  <Metric
+                    label="Maximum Sample Drawdown"
+                    value={formatPercent(performance.maxDrawdown, 4)}
+                  />
+
+                  <Metric
+                    label="Gross Positive Changes"
+                    value={formatPercent(performance.grossPositive, 4)}
+                  />
+
+                  <Metric
+                    label="Gross Negative Changes"
+                    value={formatPercent(performance.grossNegative, 4)}
+                  />
+
+                  <Metric
+                    label="Positive / Negative Ratio"
+                    value={formatNumber(performance.profitFactor, 4)}
+                  />
+
+                </div>
+              ) : (
+                <EmptyState
+                  message={performance.message || "Performance statistics unavailable."}
+                />
+              )}
+
+              <p className="tiny muted">
+                These are compounded historical close-to-close sample
+                statistics only. They are not strategy results, actual
+                account performance, or predictive accuracy. They exclude
+                transaction costs and execution assumptions.
+              </p>
+
+            </Section>
+
             <Section title="V17 Engine Information">
 
               <div className="metric-grid">
-                <Metric label="Engine Version" value={engineInfo.version} />
-                <Metric label="Live Data" value={engineInfo.liveData ? "YES" : "NO"} />
-                <Metric label="Broker Connection" value={engineInfo.brokerConnection ? "YES" : "NO"} />
-                <Metric label="Order Execution" value={engineInfo.orderExecution ? "YES" : "NO"} />
+
+                <Metric
+                  label="Engine Version"
+                  value={engineInfo.version}
+                />
+
+                <Metric
+                  label="Live Data"
+                  value={engineInfo.liveData ? "YES" : "NO"}
+                />
+
+                <Metric
+                  label="Broker Connection"
+                  value={engineInfo.brokerConnection ? "YES" : "NO"}
+                />
+
+                <Metric
+                  label="Order Execution"
+                  value={engineInfo.orderExecution ? "YES" : "NO"}
+                />
+
+                <Metric
+                  label="Engine Modules"
+                  value={engineInfo.modules?.length ?? 0}
+                />
+
               </div>
 
               <p className="muted">
@@ -1129,22 +1653,40 @@ function App() {
               </p>
 
             </Section>
+
           </>
         )}
 
-        {/* PATTERNS */}
+        {/* ==================================================
+            PATTERNS
+        ================================================== */}
 
         {activeTab === "Patterns" && (
           <>
+
             <Section title="Historical Candle Pattern Recognition">
 
               <div className="metric-grid">
-                <Metric label="Pattern Status" value={patterns.status} />
+
+                <Metric
+                  label="Pattern Status"
+                  value={patterns.status}
+                />
+
                 <Metric
                   label="Patterns Detected"
-                  value={patterns.patternCount ?? patterns.patterns?.length ?? 0}
+                  value={
+                    patterns.patternCount ??
+                    patterns.patterns?.length ??
+                    0
+                  }
                 />
-                <Metric label="Data Candles" value={candles.length} />
+
+                <Metric
+                  label="Data Candles"
+                  value={candles.length}
+                />
+
               </div>
 
               {patterns.patterns?.length > 0 ? (
@@ -1152,8 +1694,11 @@ function App() {
                   <div className="journal-item" key={index}>
                     <div>
                       <strong>{pattern.name}</strong>
-                      <p className="muted">{pattern.explanation}</p>
+                      <p className="muted">
+                        {pattern.explanation}
+                      </p>
                     </div>
+
                     <small>{pattern.category}</small>
                   </div>
                 ))
@@ -1168,18 +1713,71 @@ function App() {
 
             </Section>
 
+            <Section title="Historical Pattern Comparison">
+
+              <div className="metric-grid">
+
+                <Metric
+                  label="Comparison Status"
+                  value={patternComparison.status}
+                />
+
+                <Metric
+                  label="Comparisons"
+                  value={patternComparison.count ?? 0}
+                />
+
+              </div>
+
+              {patternComparison.comparisons?.length > 0 ? (
+                <DataTable
+                  headers={[
+                    "Index",
+                    "Body Ratio",
+                    "Range",
+                    "Next Range",
+                    "Next Close Change"
+                  ]}
+                >
+                  {patternComparison.comparisons.slice(-15).map((item, index) => (
+                    <tr key={index}>
+                      <td>{item.index}</td>
+                      <td>{formatNumber(item.bodyRatio, 3)}</td>
+                      <td>{formatNumber(item.range)}</td>
+                      <td>{formatNumber(item.nextCandleRange)}</td>
+                      <td>{formatNumber(item.nextCloseChange)}</td>
+                    </tr>
+                  ))}
+                </DataTable>
+              ) : (
+                <EmptyState message="Insufficient data for historical pattern comparison." />
+              )}
+
+              <p className="tiny muted">
+                These comparisons describe past candle measurements.
+                They are not predictive pattern probabilities.
+              </p>
+
+            </Section>
+
             <HistoricalChart candles={candles} />
+
           </>
         )}
 
-        {/* MODULE DIRECTORY */}
+        {/* ==================================================
+            MODULE DIRECTORY
+        ================================================== */}
 
         <div className="module-groups">
+
           <Section title="V17 Intelligence Modules">
 
             <div className="module-list">
+
               {modules.map((module, index) => (
                 <div className="module-item" key={module}>
+
                   <span className="module-number">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -1189,17 +1787,29 @@ function App() {
                   <span className="module-state">
                     HISTORICAL
                   </span>
+
                 </div>
               ))}
+
             </div>
 
           </Section>
+
         </div>
+
+        {/* FOOTER */}
 
         <footer>
           <b>TRADEINTEL AI V17</b>
-          <span>Advanced Historical Market Intelligence Platform</span>
-          <span>Educational / Synthetic / Historical Data Only</span>
+
+          <span>
+            Advanced Historical Market Intelligence Platform
+          </span>
+
+          <span>
+            Educational / Synthetic / Historical Data Only
+          </span>
+
           <span>
             No live market feed • No broker connection • No order execution
           </span>
@@ -1209,6 +1819,10 @@ function App() {
     </div>
   );
 }
+
+// ==================================================
+// 17. APP ENTRY
+// ==================================================
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
