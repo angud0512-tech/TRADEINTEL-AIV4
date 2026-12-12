@@ -1040,10 +1040,13 @@ export function compareTimeframes(analyses = []) {
       typeof item.market.trend === "string"
   );
 
-  if (!valid.length) {
+  if (valid.length < 2) {
     return {
-      status: "UNAVAILABLE",
-      message: "No timeframe analysis available.",
+      status: "INSUFFICIENT_DATA",
+      timeframeCount: valid.length,
+      trends: valid.map((item) => item.market.trend),
+      message:
+        "At least two valid timeframe analyses are required for comparison.",
     };
   }
 
