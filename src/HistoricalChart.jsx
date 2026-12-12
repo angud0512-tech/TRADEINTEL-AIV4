@@ -1,6 +1,11 @@
 
 import React, { useMemo, useState } from "react";
 
+// ==================================================
+// HISTORICAL CHART V17
+// Educational / Historical / Synthetic Data Only
+// ==================================================
+
 function calculateEMA(values, period) {
   const result = Array(values.length).fill(null);
 
@@ -8,9 +13,9 @@ function calculateEMA(values, period) {
 
   const multiplier = 2 / (period + 1);
 
-  let previous = values
-    .slice(0, period)
-    .reduce((sum, value) => sum + value, 0) / period;
+  let previous =
+    values.slice(0, period).reduce((sum, value) => sum + value, 0) /
+    period;
 
   result[period - 1] = previous;
 
@@ -24,11 +29,32 @@ function calculateEMA(values, period) {
   return result;
 }
 
+// Session-aware VWAP.
+// Resets when the calendar date changes.
+// If dates are unavailable, calculates cumulative VWAP.
 function calculateVWAP(candles) {
   let cumulativePV = 0;
   let cumulativeVolume = 0;
+  let previousDate = null;
 
   return candles.map(candle => {
+    const currentDate = candle.date
+      ? String(candle.date).slice(0, 10)
+      : null;
+
+    if (
+      currentDate &&
+      previousDate &&
+      currentDate !== previousDate
+    ) {
+      cumulativePV = 0;
+      cumulativeVolume = 0;
+    }
+
+    if (currentDate) {
+      previousDate = currentDate;
+    }
+
     const typicalPrice =
       (candle.high + candle.low + candle.close) / 3;
 
@@ -102,7 +128,6 @@ function calculateMACD(values) {
   });
 
   const validStart = macd.findIndex(value => value !== null);
-
   const signal = Array(values.length).fill(null);
 
   if (validStart === -1) {
@@ -130,35 +155,77 @@ function makePath(values, xPosition, yPosition) {
     .join(" ");
 }
 
+function safeMin(values) {
+  let result = Infinity;
+
+  for (const value of values) {
+    if (Number.isFinite(value) && value < result) {
+      result = value;
+    }
+  }
+
+  return result;
+}
+
+function safeMax(values) {
+  let result = -Infinity;
+
+  for (const value of values) {
+    if (Number.isFinite(value) && value > result) {
+      result = value;
+    }
+  }
+
+  return result;
+}
+
+function formatValue(value, digits = 2) {
+  return Number.isFinite(value)
+    ? value.toFixed(digits)
+    : "N/A";
+}
+
+// ==================================================
+// MAIN COMPONENT
+// ==================================================
+
 export default function HistoricalChart({ candles = [] }) {
   const [zoom, setZoom] = useState(1);
 
   const data = useMemo(() => {
     if (!Array.isArray(candles)) return [];
 
-    return candles.filter(candle => {
-      const open = Number(candle.open);
-      const high = Number(candle.high);
-      const low = Number(candle.low);
-      const close = Number(candle.close);
+    return candles
+      .filter(candle => {
+        if (!candle) return false;
 
-      return (
-        Number.isFinite(open) &&
-        Number.isFinite(high) &&
-        Number.isFinite(low) &&
-        Number.isFinite(close) &&
-        high >= Math.max(open, close) &&
-        low <= Math.min(open, close) &&
-        high > low
-      );
-    }).map(candle => ({
-      ...candle,
-      open: Number(candle.open),
-      high: Number(candle.high),
-      low: Number(candle.low),
-      close: Number(candle.close),
-      volume: Math.max(0, Number(candle.volume) || 0)
-    }));
+        const open = Number(candle.open);
+        const high = Number(candle.high);
+        const low = Number(candle.low);
+        const close = Number(candle.close);
+
+        return (
+          Number.isFinite(open) &&
+          Number.isFinite(high) &&
+          Number.isFinite(low) &&
+          Number.isFinite(close) &&
+          open > 0 &&
+          high > 0 &&
+          low > 0 &&
+          close > 0 &&
+          high >= Math.max(open, close) &&
+          low <= Math.min(open, close) &&
+          high > low
+        );
+      })
+      .map(candle => ({
+        ...candle,
+        open: Number(candle.open),
+        high: Number(candle.high),
+        low: Number(candle.low),
+        close: Number(candle.close),
+        volume: Math.max(0, Number(candle.volume) || 0)
+      }));
   }, [candles]);
 
   const indicators = useMemo(() => {
@@ -183,7 +250,7 @@ export default function HistoricalChart({ candles = [] }) {
   if (data.length < 2) {
     return (
       <section className="panel historical-chart">
-        <h2>V15 Historical Chart</h2>
+        <h2>V17 Historical Chart</h2>
         <p className="muted">
           At least 2 valid candles are required to display the chart.
         </p>
@@ -213,41 +280,50 @@ export default function HistoricalChart({ candles = [] }) {
     visibleCount * step + 30
   );
 
-  const prices = visibleData.flatMap(candle => [
-    candle.high,
-    candle.low
-  ]);
+  const prices = [];
+
+  for (const candle of visibleData) {
+    prices.push(candle.high, candle.low);
+  }
 
   const overlayValues = [
     ...indicators.ema20.slice(startIndex),
     ...indicators.ema50.slice(startIndex),
     ...indicators.vwap.slice(startIndex)
-  ].filter(Number.isFinite);
+  ];
 
-  const allPrices = [...prices, ...overlayValues];
+  const minimum = Math.min(
+    safeMin(prices),
+    safeMin(overlayValues)
+  );
 
-  const minimum = Math.min(...allPrices);
-  const maximum = Math.max(...allPrices);
+  const maximum = Math.max(
+    safeMax(prices),
+    safeMax(overlayValues)
+  );
 
-  const pricePadding = (maximum - minimum) * 0.08 || 1;
-  const minPrice = minimum - pricePadding;
-  const maxPrice = maximum + pricePadding;
+  const safeMinimum = Number.isFinite(minimum) ? minimum : 0;
+  const safeMaximum = Number.isFinite(maximum)
+    ? maximum
+    : safeMinimum + 1;
 
-  const yPosition = value => {
-    return (
-      topPadding +
-      ((maxPrice - value) / (maxPrice - minPrice)) *
-        (chartHeight - topPadding - bottomPadding)
-    );
-  };
+  const pricePadding =
+    (safeMaximum - safeMinimum) * 0.08 || 1;
 
-  const xPosition = index => {
-    return 15 + index * step + candleWidth / 2;
-  };
+  const minPrice = safeMinimum - pricePadding;
+  const maxPrice = safeMaximum + pricePadding;
+
+  const yPosition = value =>
+    topPadding +
+    ((maxPrice - value) / (maxPrice - minPrice)) *
+      (chartHeight - topPadding - bottomPadding);
+
+  const xPosition = index =>
+    15 + index * step + candleWidth / 2;
 
   const maxVolume = Math.max(
     1,
-    ...visibleData.map(candle => candle.volume)
+    safeMax(visibleData.map(candle => candle.volume))
   );
 
   const volumeY = value =>
@@ -294,9 +370,9 @@ export default function HistoricalChart({ candles = [] }) {
 
       <div className="section-head">
         <div>
-          <h2>V15 Advanced Historical Chart</h2>
+          <h2>V17 Advanced Historical Chart</h2>
           <p className="muted">
-            Candlesticks, EMA, VWAP and volume
+            Candlesticks, EMA, session VWAP and volume
           </p>
         </div>
 
@@ -305,19 +381,21 @@ export default function HistoricalChart({ candles = [] }) {
         </span>
       </div>
 
-      {/* CHART CONTROLS */}
-
       <div className="chart-controls">
         <button
           className="primary-btn"
-          onClick={() => setZoom(value => Math.min(3, value + 0.25))}
+          onClick={() =>
+            setZoom(value => Math.min(3, value + 0.25))
+          }
         >
           Zoom In +
         </button>
 
         <button
           className="primary-btn"
-          onClick={() => setZoom(value => Math.max(0.5, value - 0.25))}
+          onClick={() =>
+            setZoom(value => Math.max(0.5, value - 0.25))
+          }
         >
           Zoom Out -
         </button>
@@ -330,8 +408,6 @@ export default function HistoricalChart({ candles = [] }) {
         </button>
       </div>
 
-      {/* LEGEND */}
-
       <div className="chart-legend">
         <span>🟢 Bullish Candle</span>
         <span>🔴 Bearish Candle</span>
@@ -339,8 +415,6 @@ export default function HistoricalChart({ candles = [] }) {
         <span>EMA 50</span>
         <span>VWAP</span>
       </div>
-
-      {/* PRICE CHART */}
 
       <div className="chart-scroll">
         <svg
@@ -386,13 +460,9 @@ export default function HistoricalChart({ candles = [] }) {
             );
           })}
 
-          {/* CANDLESTICKS */}
-
           {visibleData.map((candle, index) => {
             const x = xPosition(index);
-
             const bullish = candle.close >= candle.open;
-
             const color = bullish ? "#22c55e" : "#ef4444";
 
             const openY = yPosition(candle.open);
@@ -439,16 +509,12 @@ export default function HistoricalChart({ candles = [] }) {
             );
           })}
 
-          {/* EMA 20 */}
-
           <polyline
             points={ema20Path}
             fill="none"
             stroke="#facc15"
             strokeWidth="1.6"
           />
-
-          {/* EMA 50 */}
 
           <polyline
             points={ema50Path}
@@ -457,8 +523,6 @@ export default function HistoricalChart({ candles = [] }) {
             strokeWidth="1.6"
           />
 
-          {/* VWAP */}
-
           <polyline
             points={vwapPath}
             fill="none"
@@ -466,8 +530,6 @@ export default function HistoricalChart({ candles = [] }) {
             strokeWidth="1.6"
             strokeDasharray="4 3"
           />
-
-          {/* VOLUME */}
 
           <line
             x1="0"
@@ -500,77 +562,53 @@ export default function HistoricalChart({ candles = [] }) {
         </svg>
       </div>
 
-      {/* INDICATOR SNAPSHOT */}
-
       <div className="indicator-panel">
-
         <h3>Latest Indicator Values</h3>
 
         <div className="snapshot-grid">
+
           <div className="metric">
             <span>Last Close</span>
-            <strong>{latestClose.toFixed(2)}</strong>
+            <strong>{formatValue(latestClose)}</strong>
           </div>
 
           <div className="metric">
             <span>EMA 20</span>
-            <strong>
-              {latestEMA20 === null
-                ? "N/A"
-                : latestEMA20.toFixed(2)}
-            </strong>
+            <strong>{formatValue(latestEMA20)}</strong>
           </div>
 
           <div className="metric">
             <span>EMA 50</span>
-            <strong>
-              {latestEMA50 === null
-                ? "N/A"
-                : latestEMA50.toFixed(2)}
-            </strong>
+            <strong>{formatValue(latestEMA50)}</strong>
           </div>
 
           <div className="metric">
             <span>VWAP</span>
-            <strong>{latestVWAP.toFixed(2)}</strong>
+            <strong>{formatValue(latestVWAP)}</strong>
           </div>
 
           <div className="metric">
             <span>RSI 14</span>
-            <strong>
-              {latestRSI === null
-                ? "N/A"
-                : latestRSI.toFixed(2)}
-            </strong>
+            <strong>{formatValue(latestRSI)}</strong>
           </div>
 
           <div className="metric">
             <span>MACD</span>
-            <strong>
-              {latestMACD === null
-                ? "N/A"
-                : latestMACD.toFixed(3)}
-            </strong>
+            <strong>{formatValue(latestMACD, 3)}</strong>
           </div>
 
           <div className="metric">
             <span>MACD Signal</span>
-            <strong>
-              {latestSignal === null
-                ? "N/A"
-                : latestSignal.toFixed(3)}
-            </strong>
+            <strong>{formatValue(latestSignal, 3)}</strong>
           </div>
 
           <div className="metric">
             <span>Visible Candles</span>
             <strong>{visibleCount}</strong>
           </div>
+
         </div>
-
       </div>
-
-      {/* RSI INTERPRETATION */}
 
       <div className="status-row">
         <span className="status-dot"></span>
@@ -591,6 +629,7 @@ export default function HistoricalChart({ candles = [] }) {
 
       <p className="tiny muted">
         Chart uses supplied historical or synthetic candles.
+        VWAP resets when the calendar date changes.
         Indicators are descriptive calculations, not forecasts
         or trading instructions.
       </p>
