@@ -2,7 +2,7 @@
 // TRADEINTEL AI V17
 // Historical CSV Import & Validation Engine
 // Educational / Historical Data Only
-// No live market data or trading execution.
+// No live market data or order execution.
 
 // ==================================================
 // 1. HEADER NORMALIZATION
@@ -17,7 +17,6 @@ function normalizeHeader(value) {
 
 // ==================================================
 // 2. CSV RECORD PARSER
-// Supports quoted commas, escaped quotes and multiline fields
 // ==================================================
 
 function parseCSVRecords(text) {
@@ -96,13 +95,11 @@ function parseCSVRecords(text) {
 function isValidDate(value) {
   if (!value) return true;
 
-  const timestamp = Date.parse(value);
-
-  return Number.isFinite(timestamp);
+  return Number.isFinite(Date.parse(value));
 }
 
 // ==================================================
-// 4. NUMBER VALIDATION
+// 4. NUMBER PARSER
 // ==================================================
 
 function parseNumber(value) {
@@ -220,34 +217,36 @@ export function parseHistoricalCSV(text) {
         : values[index];
     }
 
-    // ----------------------------------------------
-    // OHLC
-    // ----------------------------------------------
+    // OHLC values
 
     const open = parseNumber(getValue("open"));
     const high = parseNumber(getValue("high"));
     const low = parseNumber(getValue("low"));
     const close = parseNumber(getValue("close"));
 
-    // ----------------------------------------------
-    // VOLUME
-    // Missing volume remains null, never converted to 0.
-    // ----------------------------------------------
+    // Volume handling:
+    // Missing column = 0 (backward compatibility)
+    // Blank cell in existing column = null
+    // Actual zero = 0
 
     const rawVolume = getValue("volume");
 
     const volumeMissing =
-      rawVolume === undefined ||
-      rawVolume === null ||
-      String(rawVolume).trim() === "";
+      columnMap.volume !== -1 &&
+      (
+        rawVolume === undefined ||
+        rawVolume === null ||
+        String(rawVolume).trim() === ""
+      );
 
-    const volume = volumeMissing
-      ? null
-      : parseNumber(rawVolume);
+    const volume =
+      columnMap.volume === -1
+        ? 0
+        : volumeMissing
+          ? null
+          : parseNumber(rawVolume);
 
-    // ----------------------------------------------
-    // DATE
-    // ----------------------------------------------
+    // Date handling
 
     const rawDate = getValue("date");
 
@@ -255,16 +254,14 @@ export function parseHistoricalCSV(text) {
       ? String(rawDate).trim()
       : "";
 
-    // ----------------------------------------------
-    // NUMERIC VALIDATION
-    // ----------------------------------------------
+    // Numeric validation
 
     if (
       !Number.isFinite(open) ||
       !Number.isFinite(high) ||
       !Number.isFinite(low) ||
       !Number.isFinite(close) ||
-      (!volumeMissing && !Number.isFinite(volume))
+      (volume !== null && !Number.isFinite(volume))
     ) {
       errors.push(
         `Line ${lineNumber}: Invalid numeric value`
@@ -272,9 +269,7 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    // ----------------------------------------------
-    // OHLCV STRUCTURAL VALIDATION
-    // ----------------------------------------------
+    // OHLCV validation
 
     if (
       open <= 0 ||
@@ -294,9 +289,7 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    // ----------------------------------------------
-    // DATE VALIDATION
-    // ----------------------------------------------
+    // Date validation
 
     if (!isValidDate(date)) {
       errors.push(
@@ -305,15 +298,15 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    // ----------------------------------------------
-    // VALID CANDLE
-    // ----------------------------------------------
+    // Volume statistics
 
     if (volumeMissing) {
       missingVolumeRows++;
     } else if (volume === 0) {
       zeroVolumeRows++;
     }
+
+    // Valid candle
 
     candles.push({
       date,
@@ -334,7 +327,8 @@ export function parseHistoricalCSV(text) {
   const enoughCandles =
     candles.length >= minimumRequiredCandles;
 
-  const noErrors = errors.length === 0;
+  const noErrors =
+    errors.length === 0;
 
   const status =
     enoughCandles && noErrors
