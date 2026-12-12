@@ -1,4 +1,3 @@
-
 // TRADEINTEL AI V17
 // Advanced Historical Market Intelligence Engine
 // Educational / Historical / Synthetic Data Only
@@ -9,10 +8,12 @@
 // ==================================================
 
 export function isValidNumber(value) {
-  return value !== null &&
+  return (
+    value !== null &&
     value !== undefined &&
     value !== "" &&
-    Number.isFinite(Number(value));
+    Number.isFinite(Number(value))
+  );
 }
 
 export function isValidCandle(candle) {
@@ -25,7 +26,8 @@ export function isValidCandle(candle) {
     !isValidNumber(high) ||
     !isValidNumber(low) ||
     !isValidNumber(close)
-  ) return false;
+  )
+    return false;
 
   const o = Number(open);
   const h = Number(high);
@@ -33,9 +35,7 @@ export function isValidCandle(candle) {
   const c = Number(close);
 
   const volumeMissing =
-    volume === null ||
-    volume === undefined ||
-    volume === "";
+    volume === null || volume === undefined || volume === "";
 
   const v = volumeMissing ? null : Number(volume);
 
@@ -53,7 +53,7 @@ export function isValidCandle(candle) {
 function cleanValues(values = []) {
   if (!Array.isArray(values)) return [];
 
-  return values.map(value => {
+  return values.map((value) => {
     if (value === null || value === undefined || value === "") {
       return NaN;
     }
@@ -99,12 +99,14 @@ function safeMin(values) {
 }
 
 function hasVolume(candle) {
-  return candle &&
+  return (
+    candle &&
     candle.volume !== null &&
     candle.volume !== undefined &&
     candle.volume !== "" &&
     Number.isFinite(Number(candle.volume)) &&
-    Number(candle.volume) >= 0;
+    Number(candle.volume) >= 0
+  );
 }
 
 // Strictly validates ISO calendar dates.
@@ -186,7 +188,8 @@ export function calculateEMA(values = [], period = 20) {
     period < 1 ||
     data.length < period ||
     !data.every(Number.isFinite)
-  ) return [];
+  )
+    return [];
 
   const result = Array(data.length).fill(null);
 
@@ -202,8 +205,7 @@ export function calculateEMA(values = [], period = 20) {
   const multiplier = 2 / (period + 1);
 
   for (let i = period; i < data.length; i++) {
-    previous =
-      (data[i] - previous) * multiplier + previous;
+    previous = (data[i] - previous) * multiplier + previous;
 
     result[i] = previous;
   }
@@ -223,7 +225,8 @@ export function calculateSMA(values = [], period = 20) {
     period < 1 ||
     data.length < period ||
     !data.every(Number.isFinite)
-  ) return [];
+  )
+    return [];
 
   const result = Array(data.length).fill(null);
 
@@ -256,7 +259,8 @@ export function calculateRSI(values = [], period = 14) {
     period < 1 ||
     data.length <= period ||
     !data.every(Number.isFinite)
-  ) return [];
+  )
+    return [];
 
   let gains = 0;
   let losses = 0;
@@ -277,11 +281,9 @@ export function calculateRSI(values = [], period = 14) {
     if (i > period) {
       const change = data[i] - data[i - 1];
 
-      avgGain =
-        (avgGain * (period - 1) + Math.max(change, 0)) / period;
+      avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
 
-      avgLoss =
-        (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
     }
 
     let rsi;
@@ -314,7 +316,7 @@ export function calculateMACD(values = []) {
     return {
       macd: [],
       signal: [],
-      histogram: []
+      histogram: [],
     };
   }
 
@@ -325,7 +327,7 @@ export function calculateMACD(values = []) {
     return {
       macd: Array(data.length).fill(null),
       signal: Array(data.length).fill(null),
-      histogram: Array(data.length).fill(null)
+      histogram: Array(data.length).fill(null),
     };
   }
 
@@ -334,10 +336,7 @@ export function calculateMACD(values = []) {
   const histogram = Array(data.length).fill(null);
 
   for (let i = 0; i < data.length; i++) {
-    if (
-      Number.isFinite(fast[i]) &&
-      Number.isFinite(slow[i])
-    ) {
+    if (Number.isFinite(fast[i]) && Number.isFinite(slow[i])) {
       macd[i] = fast[i] - slow[i];
     }
   }
@@ -374,7 +373,7 @@ export function calculateVWAP(candles = []) {
   let totalValue = 0;
   let previousSession = null;
 
-  return candles.map(candle => {
+  return candles.map((candle) => {
     if (!isValidCandle(candle)) {
       totalVolume = 0;
       totalValue = 0;
@@ -393,10 +392,7 @@ export function calculateVWAP(candles = []) {
       return null;
     }
 
-    if (
-      previousSession !== null &&
-      session !== previousSession
-    ) {
+    if (previousSession !== null && session !== previousSession) {
       totalVolume = 0;
       totalValue = 0;
     }
@@ -405,20 +401,15 @@ export function calculateVWAP(candles = []) {
 
     if (!hasVolume(candle)) return null;
 
-    const typicalPrice = (
-      Number(candle.high) +
-      Number(candle.low) +
-      Number(candle.close)
-    ) / 3;
+    const typicalPrice =
+      (Number(candle.high) + Number(candle.low) + Number(candle.close)) / 3;
 
     const volume = Number(candle.volume);
 
     totalValue += typicalPrice * volume;
     totalVolume += volume;
 
-    return totalVolume > 0
-      ? totalValue / totalVolume
-      : null;
+    return totalVolume > 0 ? totalValue / totalVolume : null;
   });
 }
 
@@ -433,7 +424,8 @@ export function calculateATR(candles = [], period = 14) {
     period < 1 ||
     candles.length < period ||
     !candles.every(isValidCandle)
-  ) return [];
+  )
+    return [];
 
   const ranges = candles.map((candle, index) => {
     const high = Number(candle.high);
@@ -462,8 +454,7 @@ export function calculateATR(candles = [], period = 14) {
   result[period - 1] = previousATR;
 
   for (let i = period; i < ranges.length; i++) {
-    previousATR =
-      (previousATR * (period - 1) + ranges[i]) / period;
+    previousATR = (previousATR * (period - 1) + ranges[i]) / period;
 
     result[i] = previousATR;
   }
@@ -475,11 +466,7 @@ export function calculateATR(candles = [], period = 14) {
 // 8. BOLLINGER BANDS
 // ==================================================
 
-export function calculateBollingerBands(
-  values = [],
-  period = 20,
-  multiplier = 2
-) {
+export function calculateBollingerBands( values = [], period = 20, multiplier = 2 ) {
   const data = cleanValues(values);
 
   if (
@@ -503,10 +490,8 @@ export function calculateBollingerBands(
     const slice = data.slice(index - period + 1, index + 1);
     const mean = middle[index];
 
-    const variance = slice.reduce(
-      (sum, value) => sum + Math.pow(value - mean, 2),
-      0
-    ) / period;
+    const variance =
+      slice.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / period;
 
     const deviation = Math.sqrt(variance);
 
@@ -526,7 +511,7 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     return {
       status: "INSUFFICIENT_DATA",
       message: "At least 50 candles required for the selected indicators.",
-      source
+      source,
     };
   }
 
@@ -534,11 +519,11 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     return {
       status: "INVALID_DATA",
       message: "Invalid OHLCV values detected.",
-      source
+      source,
     };
   }
 
-  const closes = candles.map(c => Number(c.close));
+  const closes = candles.map((c) => Number(c.close));
 
   const ema20 = calculateEMA(closes, 20);
   const ema50 = calculateEMA(closes, 50);
@@ -564,14 +549,14 @@ export function analyzeMarket(candles = [], source = "DEMO") {
     macd.macd[last],
     macd.signal[last],
     latestMACD,
-    latestATR
+    latestATR,
   ];
 
   if (!requiredValues.every(Number.isFinite)) {
     return {
       status: "INVALID_DATA",
       message: "Indicator calculation returned incomplete values.",
-      source
+      source,
     };
   }
 
@@ -614,17 +599,17 @@ export function analyzeMarket(candles = [], source = "DEMO") {
       atr: latestATR,
       bollingerUpper: bands.upper[last],
       bollingerMiddle: bands.middle[last],
-      bollingerLower: bands.lower[last]
+      bollingerLower: bands.lower[last],
     },
 
     market: {
       trend,
       strength,
-      volatility
+      volatility,
     },
 
     disclaimer:
-      "Educational historical analysis only. Not a trading signal or forecast."
+      "Educational historical analysis only. Not a trading signal or forecast.",
   };
 }
 
@@ -640,7 +625,7 @@ export function detectMarketRegime(analysis) {
   ) {
     return {
       status: "UNAVAILABLE",
-      regime: "INSUFFICIENT DATA"
+      regime: "INSUFFICIENT DATA",
     };
   }
 
@@ -653,7 +638,7 @@ export function detectMarketRegime(analysis) {
   ) {
     return {
       status: "UNAVAILABLE",
-      regime: "INVALID ANALYSIS"
+      regime: "INVALID ANALYSIS",
     };
   }
 
@@ -674,7 +659,7 @@ export function detectMarketRegime(analysis) {
     regime,
     trend,
     strength,
-    volatility
+    volatility,
   };
 }
 
@@ -692,14 +677,14 @@ export function calculateLiquidityZones(candles = [], lookback = 20) {
   ) {
     return {
       status: "INSUFFICIENT_DATA",
-      zones: []
+      zones: [],
     };
   }
 
   const recent = candles.slice(-lookback);
 
-  const high = safeMax(recent.map(c => Number(c.high)));
-  const low = safeMin(recent.map(c => Number(c.low)));
+  const high = safeMax(recent.map((c) => Number(c.high)));
+  const low = safeMin(recent.map((c) => Number(c.low)));
 
   if (high === null || low === null) {
     return { status: "INVALID_DATA", zones: [] };
@@ -711,16 +696,16 @@ export function calculateLiquidityZones(candles = [], lookback = 20) {
       {
         name: "Historical High Zone",
         price: high,
-        type: "UPPER PRICE EXTREME"
+        type: "UPPER PRICE EXTREME",
       },
       {
         name: "Historical Low Zone",
         price: low,
-        type: "LOWER PRICE EXTREME"
-      }
+        type: "LOWER PRICE EXTREME",
+      },
     ],
     explanation:
-      "Historical price extremes only. Not actual order-book liquidity."
+      "Historical price extremes only. Not actual order-book liquidity.",
   };
 }
 
@@ -739,7 +724,7 @@ export function calculateSupportResistance(candles = [], lookback = 60) {
     return {
       status: "INSUFFICIENT_DATA",
       support: [],
-      resistance: []
+      resistance: [],
     };
   }
 
@@ -773,15 +758,15 @@ export function calculateSupportResistance(candles = [], lookback = 60) {
     status: "OK",
     currentPrice,
     support: [...new Set(supports)]
-      .filter(value => value < currentPrice)
+      .filter((value) => value < currentPrice)
       .sort((a, b) => b - a)
       .slice(0, 5),
     resistance: [...new Set(resistances)]
-      .filter(value => value > currentPrice)
+      .filter((value) => value > currentPrice)
       .sort((a, b) => a - b)
       .slice(0, 5),
     explanation:
-      "Levels are calculated from historical swing points, not guaranteed price barriers."
+      "Levels are calculated from historical swing points, not guaranteed price barriers.",
   };
 }
 
@@ -800,7 +785,7 @@ export function detectSwingPoints(candles = [], strength = 2) {
     return {
       status: "INSUFFICIENT_DATA",
       points: [],
-      count: 0
+      count: 0,
     };
   }
 
@@ -816,24 +801,24 @@ export function detectSwingPoints(candles = [], strength = 2) {
     const right = candles.slice(i + 1, i + strength + 1);
 
     if (
-      left.every(c => high > Number(c.high)) &&
-      right.every(c => high > Number(c.high))
+      left.every((c) => high > Number(c.high)) &&
+      right.every((c) => high > Number(c.high))
     ) {
       points.push({
         index: i,
         type: "SWING HIGH",
-        price: high
+        price: high,
       });
     }
 
     if (
-      left.every(c => low < Number(c.low)) &&
-      right.every(c => low < Number(c.low))
+      left.every((c) => low < Number(c.low)) &&
+      right.every((c) => low < Number(c.low))
     ) {
       points.push({
         index: i,
         type: "SWING LOW",
-        price: low
+        price: low,
       });
     }
   }
@@ -841,7 +826,7 @@ export function detectSwingPoints(candles = [], strength = 2) {
   return {
     status: "OK",
     points,
-    count: points.length
+    count: points.length,
   };
 }
 
@@ -859,7 +844,7 @@ export function detectSignalConflict(analysis) {
   ) {
     return {
       status: "UNAVAILABLE",
-      message: "Insufficient data."
+      message: "Insufficient data.",
     };
   }
 
@@ -873,7 +858,7 @@ export function detectSignalConflict(analysis) {
   ) {
     return {
       status: "UNAVAILABLE",
-      message: "Indicator values are invalid."
+      message: "Indicator values are invalid.",
     };
   }
 
@@ -883,8 +868,8 @@ export function detectSignalConflict(analysis) {
     !Number.isFinite(indicators.vwap)
       ? "VWAP unavailable"
       : price > indicators.vwap
-        ? "Price above VWAP"
-        : "Price below VWAP"
+      ? "Price above VWAP"
+      : "Price below VWAP"
   );
 
   observations.push(
@@ -904,13 +889,13 @@ export function detectSignalConflict(analysis) {
   const bullishCount = [
     vwapAvailable && price > indicators.vwap,
     indicators.ema20 > indicators.ema50,
-    indicators.macdHistogram > 0
+    indicators.macdHistogram > 0,
   ].filter(Boolean).length;
 
   const bearishCount = [
     vwapAvailable && price < indicators.vwap,
     indicators.ema20 < indicators.ema50,
-    indicators.macdHistogram < 0
+    indicators.macdHistogram < 0,
   ].filter(Boolean).length;
 
   let result = "MIXED OBSERVATIONS";
@@ -925,9 +910,8 @@ export function detectSignalConflict(analysis) {
     status: "OK",
     result,
     observations,
-    marketTrend:
-      typeof market.trend === "string" ? market.trend : "UNKNOWN",
-    explanation: "Indicator agreement is descriptive, not predictive."
+    marketTrend: typeof market.trend === "string" ? market.trend : "UNKNOWN",
+    explanation: "Indicator agreement is descriptive, not predictive.",
   };
 }
 
@@ -950,7 +934,7 @@ export function detectDataCaution(analysis) {
       cautionCount: reasons.length,
       reasons,
       message: reasons[0],
-      disclaimer: "Educational data-quality check only."
+      disclaimer: "Educational data-quality check only.",
     };
   }
 
@@ -984,7 +968,7 @@ export function detectDataCaution(analysis) {
     message: reasons.length
       ? "Historical observations require review."
       : "No basic data-quality warning detected",
-    disclaimer: "Educational data-quality check only."
+    disclaimer: "Educational data-quality check only.",
   };
 }
 
@@ -1000,7 +984,7 @@ export function analyzeDataQuality(candles = []) {
       valid: 0,
       invalid: 0,
       warnings: ["Input must be an array."],
-      qualityPercent: 0
+      qualityPercent: 0,
     };
   }
 
@@ -1031,9 +1015,9 @@ export function analyzeDataQuality(candles = []) {
     invalidIndexes: invalidIndexes.slice(0, 20),
     warnings,
     qualityPercent: candles.length
-      ? round(valid / candles.length * 100, 2)
+      ? round((valid / candles.length) * 100, 2)
       : 0,
-    disclaimer: "Data quality does not establish market predictability."
+    disclaimer: "Data quality does not establish market predictability.",
   };
 }
 
@@ -1045,12 +1029,12 @@ export function compareTimeframes(analyses = []) {
   if (!Array.isArray(analyses)) {
     return {
       status: "UNAVAILABLE",
-      message: "Invalid timeframe data."
+      message: "Invalid timeframe data.",
     };
   }
 
   const valid = analyses.filter(
-    item =>
+    (item) =>
       item?.status === "OK" &&
       item.market &&
       typeof item.market.trend === "string"
@@ -1059,21 +1043,200 @@ export function compareTimeframes(analyses = []) {
   if (!valid.length) {
     return {
       status: "UNAVAILABLE",
-      message: "No timeframe analysis available."
+      message: "No timeframe analysis available.",
     };
   }
 
-  const trends = valid.map(item => item.market.trend);
+  const trends = valid.map((item) => item.market.trend);
   const uniqueTrends = [...new Set(trends)];
 
   return {
     status: "OK",
     timeframeCount: valid.length,
     trends,
-    result: uniqueTrends.length === 1
-      ? "TIMEFRAMES SHOW THE SAME TREND LABEL"
-      : "TIMEFRAMES SHOW MIXED TREND LABELS",
-    explanation: "Comparative educational summary. Not a forecast."
+    result:
+      uniqueTrends.length === 1
+        ? "TIMEFRAMES SHOW THE SAME TREND LABEL"
+        : "TIMEFRAMES SHOW MIXED TREND LABELS",
+    explanation: "Comparative educational summary. Not a forecast.",
+  };
+}
+
+// ==================================================
+// 17A. HISTORICAL CSV TIMEFRAME RESAMPLING
+// ==================================================
+
+export function inferHistoricalIntervalMinutes(candles = []) {
+  if (!Array.isArray(candles) || candles.length < 2) return null;
+
+  const timestamps = candles.map((c) => {
+    if (!c?.date) return null;
+    const value = Date.parse(c.date);
+    return Number.isFinite(value) ? value : null;
+  });
+
+  if (timestamps.some((value) => value === null)) return null;
+
+  const gaps = [];
+  for (let i = 1; i < timestamps.length; i++) {
+    const previous = new Date(timestamps[i - 1]);
+    const current = new Date(timestamps[i]);
+
+    // Ignore overnight / date-boundary gaps when inferring bar interval.
+    if (previous.toDateString() !== current.toDateString()) continue;
+
+    const minutes = (timestamps[i] - timestamps[i - 1]) / 60000;
+    if (minutes > 0) gaps.push(minutes);
+  }
+
+  if (!gaps.length) return 1440;
+  return Math.min(...gaps);
+}
+
+export function resampleHistoricalCandles(candles = [], targetMinutes = 1) {
+  const unavailable = (message) => ({
+    status: "UNAVAILABLE",
+    message,
+    candles: [],
+    sourceIntervalMinutes: null,
+    targetIntervalMinutes: targetMinutes,
+  });
+
+  if (!Array.isArray(candles) || candles.length < 2) {
+    return unavailable("At least two dated CSV candles are required.");
+  }
+
+  if (!Number.isFinite(targetMinutes) || targetMinutes < 1) {
+    return unavailable("Invalid target timeframe.");
+  }
+
+  const sourceIntervalMinutes = inferHistoricalIntervalMinutes(candles);
+
+  if (!sourceIntervalMinutes) {
+    return unavailable(
+      "CSV timestamps are missing or insufficient to infer the source interval."
+    );
+  }
+
+  const dated = candles.map((c) => ({
+    ...c,
+    _timestamp: Date.parse(c.date),
+  }));
+
+  if (dated.some((c) => !Number.isFinite(c._timestamp))) {
+    return unavailable("Valid timestamps are required for resampling.");
+  }
+
+  if (targetMinutes < sourceIntervalMinutes) {
+    return {
+      status: "UNAVAILABLE",
+      message: `CSV source interval is approximately ${sourceIntervalMinutes} minute(s); it cannot be expanded into a finer ${targetMinutes}-minute timeframe.`,
+      candles: [],
+      sourceIntervalMinutes,
+      targetIntervalMinutes: targetMinutes,
+    };
+  }
+
+  if (targetMinutes === sourceIntervalMinutes) {
+    return {
+      status: "OK",
+      message: "Source timeframe retained without resampling.",
+      candles: dated.map(({ _timestamp, ...c }) => c),
+      sourceIntervalMinutes,
+      targetIntervalMinutes: targetMinutes,
+    };
+  }
+
+  const buckets = new Map();
+
+  for (const candle of dated) {
+    const date = new Date(candle._timestamp);
+    const dateKey = [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    let bucketKey;
+    let bucketDate;
+
+    if (targetMinutes >= 1440) {
+      bucketKey = dateKey;
+      bucketDate = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      );
+    } else {
+      // Intraday buckets are anchored to the common 09:15 session start.
+      const minutesOfDay = date.getHours() * 60 + date.getMinutes();
+      const sessionOffset = minutesOfDay - 555;
+      const bucketIndex =
+        sessionOffset >= 0 ? Math.floor(sessionOffset / targetMinutes) : -1;
+      bucketKey = `${dateKey}:${bucketIndex}`;
+      const startMinutes =
+        bucketIndex >= 0 ? 555 + bucketIndex * targetMinutes : 0;
+      bucketDate = new Date(date);
+      bucketDate.setHours(
+        Math.floor(startMinutes / 60),
+        startMinutes % 60,
+        0,
+        0
+      );
+    }
+
+    if (!buckets.has(bucketKey)) {
+      buckets.set(bucketKey, {
+        date: bucketDate.toISOString(),
+        open: Number(candle.open),
+        high: Number(candle.high),
+        low: Number(candle.low),
+        close: Number(candle.close),
+        volume:
+          candle.volume !== null &&
+          candle.volume !== undefined &&
+          candle.volume !== "" &&
+          Number.isFinite(Number(candle.volume))
+            ? Number(candle.volume)
+            : null,
+        _volumeAvailable:
+          candle.volume !== null &&
+          candle.volume !== undefined &&
+          candle.volume !== "" &&
+          Number.isFinite(Number(candle.volume)),
+      });
+    } else {
+      const bucket = buckets.get(bucketKey);
+      bucket.high = Math.max(bucket.high, Number(candle.high));
+      bucket.low = Math.min(bucket.low, Number(candle.low));
+      bucket.close = Number(candle.close);
+
+      if (
+        candle.volume !== null &&
+        candle.volume !== undefined &&
+        candle.volume !== "" &&
+        Number.isFinite(Number(candle.volume))
+      ) {
+        bucket.volume = (bucket.volume ?? 0) + Number(candle.volume);
+      } else {
+        bucket._volumeAvailable = false;
+      }
+    }
+  }
+
+  const output = [...buckets.values()]
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+    .map(({ _volumeAvailable, ...candle }) => ({
+      ...candle,
+      volume: _volumeAvailable ? candle.volume : null,
+    }));
+
+  return {
+    status: "OK",
+    message: "Imported CSV resampled into the requested historical timeframe.",
+    candles: output,
+    sourceIntervalMinutes,
+    targetIntervalMinutes: targetMinutes,
   };
 }
 
@@ -1091,41 +1254,30 @@ export function compareHistoricalPatterns(candles = [], lookback = 20) {
   ) {
     return {
       status: "INSUFFICIENT_DATA",
-      comparisons: []
+      comparisons: [],
     };
   }
 
   const comparisons = [];
 
-  for (
-    let i = candles.length - lookback;
-    i < candles.length - 1;
-    i++
-  ) {
+  for (let i = candles.length - lookback; i < candles.length - 1; i++) {
     const current = candles[i];
     const next = candles[i + 1];
 
-    const currentRange =
-      Number(current.high) - Number(current.low);
+    const currentRange = Number(current.high) - Number(current.low);
 
-    const nextRange =
-      Number(next.high) - Number(next.low);
+    const nextRange = Number(next.high) - Number(next.low);
 
     if (currentRange <= 0) continue;
 
-    const body = Math.abs(
-      Number(current.close) - Number(current.open)
-    );
+    const body = Math.abs(Number(current.close) - Number(current.open));
 
     comparisons.push({
       index: i,
       bodyRatio: round(body / currentRange, 3),
       range: currentRange,
       nextCandleRange: nextRange,
-      nextCloseChange: round(
-        Number(next.close) - Number(current.close),
-        4
-      )
+      nextCloseChange: round(Number(next.close) - Number(current.close), 4),
     });
   }
 
@@ -1134,7 +1286,7 @@ export function compareHistoricalPatterns(candles = [], lookback = 20) {
     comparisons,
     count: comparisons.length,
     explanation:
-      "Historical candle comparisons describe past observations only."
+      "Historical candle comparisons describe past observations only.",
   };
 }
 
@@ -1146,46 +1298,42 @@ export function calculatePerformanceMetrics(returns = []) {
   if (
     !Array.isArray(returns) ||
     !returns.length ||
-    !returns.every(value =>
-      typeof value === "number" && Number.isFinite(value)
+    !returns.every(
+      (value) => typeof value === "number" && Number.isFinite(value)
     )
   ) {
     return {
       status: "INVALID_DATA",
-      message: "Provide a non-empty array of finite historical returns."
+      message: "Provide a non-empty array of finite historical returns.",
     };
   }
 
   const total = returns.length;
-  const positive = returns.filter(value => value > 0).length;
-  const negative = returns.filter(value => value < 0).length;
+  const positive = returns.filter((value) => value > 0).length;
+  const negative = returns.filter((value) => value < 0).length;
   const flat = total - positive - negative;
 
   const sum = returns.reduce((a, b) => a + b, 0);
   const average = sum / total;
 
   const grossPositive = returns
-    .filter(value => value > 0)
+    .filter((value) => value > 0)
     .reduce((a, b) => a + b, 0);
 
   const grossNegative = Math.abs(
-    returns
-      .filter(value => value < 0)
-      .reduce((a, b) => a + b, 0)
+    returns.filter((value) => value < 0).reduce((a, b) => a + b, 0)
   );
 
   let equity = 100;
   let peak = 100;
   let maxDrawdown = 0;
 
-  returns.forEach(value => {
+  returns.forEach((value) => {
     equity *= 1 + value / 100;
 
     if (equity > peak) peak = equity;
 
-    const drawdown = peak > 0
-      ? (peak - equity) / peak * 100
-      : 0;
+    const drawdown = peak > 0 ? ((peak - equity) / peak) * 100 : 0;
 
     maxDrawdown = Math.max(maxDrawdown, drawdown);
   });
@@ -1198,16 +1346,19 @@ export function calculatePerformanceMetrics(returns = []) {
     flatCount: flat,
     averageReturn: round(average, 4),
     cumulativeReturn: round(equity - 100, 4),
-    positivePercentage: round(positive / total * 100, 2),
-    negativePercentage: round(negative / total * 100, 2),
+    positivePercentage: round((positive / total) * 100, 2),
+    negativePercentage: round((negative / total) * 100, 2),
     grossPositive: round(grossPositive, 4),
     grossNegative: round(grossNegative, 4),
-    profitFactor: grossNegative > 0
-      ? round(grossPositive / grossNegative, 4)
-      : grossPositive > 0 ? null : 0,
+    profitFactor:
+      grossNegative > 0
+        ? round(grossPositive / grossNegative, 4)
+        : grossPositive > 0
+        ? null
+        : 0,
     maxDrawdown: round(maxDrawdown, 4),
     disclaimer:
-      "Historical sample statistics only. Not actual account performance, a forecast, or a promise of future results."
+      "Historical sample statistics only. Not actual account performance, a forecast, or a promise of future results.",
   };
 }
 
@@ -1222,12 +1373,12 @@ export function analyzeHistoricalRange(candles = []) {
     !candles.every(isValidCandle)
   ) {
     return {
-      status: "INSUFFICIENT_DATA"
+      status: "INSUFFICIENT_DATA",
     };
   }
 
-  const highest = safeMax(candles.map(c => Number(c.high)));
-  const lowest = safeMin(candles.map(c => Number(c.low)));
+  const highest = safeMax(candles.map((c) => Number(c.high)));
+  const lowest = safeMin(candles.map((c) => Number(c.low)));
 
   if (highest === null || lowest === null) {
     return { status: "INVALID_DATA" };
@@ -1236,9 +1387,8 @@ export function analyzeHistoricalRange(candles = []) {
   const firstClose = Number(candles[0].close);
   const lastClose = Number(candles[candles.length - 1].close);
 
-  const change = firstClose > 0
-    ? ((lastClose - firstClose) / firstClose) * 100
-    : 0;
+  const change =
+    firstClose > 0 ? ((lastClose - firstClose) / firstClose) * 100 : 0;
 
   return {
     status: "OK",
@@ -1249,7 +1399,7 @@ export function analyzeHistoricalRange(candles = []) {
     lastClose,
     absoluteRange: highest - lowest,
     historicalChangePercent: round(change, 4),
-    disclaimer: "This summarizes the supplied historical sample only."
+    disclaimer: "This summarizes the supplied historical sample only.",
   };
 }
 
@@ -1267,17 +1417,15 @@ export function calculateRollingVolatility(candles = [], period = 20) {
     return {
       status: "INSUFFICIENT_DATA",
       values: [],
-      latest: null
+      latest: null,
     };
   }
 
-  const closes = candles.map(c => Number(c.close));
+  const closes = candles.map((c) => Number(c.close));
 
   const returns = closes.slice(1).map((close, index) => {
     const previous = closes[index];
-    return previous > 0
-      ? (close - previous) / previous * 100
-      : null;
+    return previous > 0 ? ((close - previous) / previous) * 100 : null;
   });
 
   const values = Array(candles.length).fill(null);
@@ -1285,15 +1433,13 @@ export function calculateRollingVolatility(candles = [], period = 20) {
   for (let i = period; i < candles.length; i++) {
     const window = returns.slice(i - period, i);
 
-    if (window.some(value => !Number.isFinite(value))) continue;
+    if (window.some((value) => !Number.isFinite(value))) continue;
 
-    const mean =
-      window.reduce((sum, value) => sum + value, 0) / period;
+    const mean = window.reduce((sum, value) => sum + value, 0) / period;
 
-    const variance = window.reduce(
-      (sum, value) => sum + Math.pow(value - mean, 2),
-      0
-    ) / period;
+    const variance =
+      window.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) /
+      period;
 
     values[i] = round(Math.sqrt(variance), 6);
   }
@@ -1310,16 +1456,11 @@ export function calculateRollingVolatility(candles = [], period = 20) {
     values,
     latest,
     average: validValues.length
-      ? round(
-          validValues.reduce((a, b) => a + b, 0) /
-          validValues.length,
-          6
-        )
+      ? round(validValues.reduce((a, b) => a + b, 0) / validValues.length, 6)
       : null,
-    method:
-      "Rolling standard deviation of percentage close-to-close changes.",
+    method: "Rolling standard deviation of percentage close-to-close changes.",
     disclaimer:
-      "Historical volatility is descriptive and does not predict future movement."
+      "Historical volatility is descriptive and does not predict future movement.",
   };
 }
 
@@ -1335,7 +1476,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
       currentDrawdown: null,
       episodeCount: 0,
       values: [],
-      drawdowns: []
+      drawdowns: [],
     };
   }
 
@@ -1365,9 +1506,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
       peakIndex = index;
     }
 
-    const drawdown = peak > 0
-      ? ((peak - close) / peak) * 100
-      : 0;
+    const drawdown = peak > 0 ? ((peak - close) / peak) * 100 : 0;
 
     const roundedDrawdown = round(drawdown, 4);
     values.push(roundedDrawdown);
@@ -1386,7 +1525,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
         troughPrice: close,
         maxDrawdown: roundedDrawdown,
         recovered: false,
-        recoveryIndex: null
+        recoveryIndex: null,
       };
     } else if (drawdown > 0 && activeEpisode) {
       if (drawdown > activeEpisode.maxDrawdown) {
@@ -1411,7 +1550,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
     episodeCount: drawdowns.length,
     drawdowns,
     disclaimer:
-      "Price drawdown is measured from prior closing-price peaks. It is not a portfolio result."
+      "Price drawdown is measured from prior closing-price peaks. It is not a portfolio result.",
   };
 }
 
@@ -1429,11 +1568,11 @@ export function calculateTrendEfficiency(candles = [], period = 20) {
     return {
       status: "INSUFFICIENT_DATA",
       values: [],
-      latest: null
+      latest: null,
     };
   }
 
-  const closes = candles.map(c => Number(c.close));
+  const closes = candles.map((c) => Number(c.close));
   const values = Array(candles.length).fill(null);
 
   for (let i = period; i < closes.length; i++) {
@@ -1453,10 +1592,7 @@ export function calculateTrendEfficiency(candles = [], period = 20) {
 
     const netChange = Math.abs(end - start);
 
-    values[i] = round(
-      Math.min(1, netChange / pathLength),
-      4
-    );
+    values[i] = round(Math.min(1, netChange / pathLength), 4);
   }
 
   const validValues = values.filter(Number.isFinite);
@@ -1486,20 +1622,12 @@ export function calculateTrendEfficiency(candles = [], period = 20) {
     values,
     latest,
     average: validValues.length
-      ? round(
-          validValues.reduce((a, b) => a + b, 0) /
-          validValues.length,
-          4
-        )
+      ? round(validValues.reduce((a, b) => a + b, 0) / validValues.length, 4)
       : null,
-    direction: last > first
-      ? "UPWARD"
-      : last < first
-        ? "DOWNWARD"
-        : "FLAT",
+    direction: last > first ? "UPWARD" : last < first ? "DOWNWARD" : "FLAT",
     description,
     disclaimer:
-      "Efficiency describes the path of historical prices, not future direction."
+      "Efficiency describes the path of historical prices, not future direction.",
   };
 }
 
@@ -1524,7 +1652,7 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
       comparison: "UNAVAILABLE",
       totalVolume: null,
       zeroVolumeCount: 0,
-      missingVolumeCount: 0
+      missingVolumeCount: 0,
     };
   }
 
@@ -1536,27 +1664,27 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
   for (let i = period; i < candles.length; i++) {
     const window = volumes.slice(i - period, i);
 
-    if (window.some(value => value === null)) continue;
+    if (window.some((value) => value === null)) continue;
 
-    averageSeries[i] =
-      window.reduce((sum, value) => sum + value, 0) / period;
+    averageSeries[i] = window.reduce((sum, value) => sum + value, 0) / period;
   }
 
   const latestVolume = volumes[volumes.length - 1];
   const averageVolume = averageSeries[averageSeries.length - 1];
-  const knownVolumes = volumes.filter(value => value !== null);
+  const knownVolumes = volumes.filter((value) => value !== null);
   const missingVolumeCount = volumes.length - knownVolumes.length;
   const totalVolume = knownVolumes.length
     ? knownVolumes.reduce((sum, value) => sum + value, 0)
     : null;
-  const zeroVolumeCount = knownVolumes.filter(value => value === 0).length;
+  const zeroVolumeCount = knownVolumes.filter((value) => value === 0).length;
 
   const hasComparableValues =
     latestVolume !== null && Number.isFinite(averageVolume);
 
-  const ratio = hasComparableValues && averageVolume > 0
-    ? latestVolume / averageVolume
-    : null;
+  const ratio =
+    hasComparableValues && averageVolume > 0
+      ? latestVolume / averageVolume
+      : null;
 
   let comparison = "UNAVAILABLE";
 
@@ -1571,9 +1699,7 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
   }
 
   return {
-    status: missingVolumeCount > 0 || !hasComparableValues
-      ? "PARTIAL"
-      : "OK",
+    status: missingVolumeCount > 0 || !hasComparableValues ? "PARTIAL" : "OK",
     period,
     values: averageSeries,
     latestVolume,
@@ -1586,7 +1712,7 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
     zeroVolumeCount,
     missingVolumeCount,
     disclaimer:
-      "Volume comparisons use the previous complete period. Missing volume is unavailable, not zero."
+      "Volume comparisons use the previous complete period. Missing volume is unavailable, not zero.",
   };
 }
 
@@ -1603,7 +1729,7 @@ export function validateHistoricalDataset(candles = []) {
       invalid: 0,
       warnings: ["Input must be an array."],
       errors: ["Input must be an array."],
-      qualityPercent: 0
+      qualityPercent: 0,
     };
   }
 
@@ -1650,10 +1776,7 @@ export function validateHistoricalDataset(candles = []) {
 
     seenDates.add(timestamp);
 
-    if (
-      previousTimestamp !== null &&
-      timestamp < previousTimestamp
-    ) {
+    if (previousTimestamp !== null && timestamp < previousTimestamp) {
       outOfOrderIndexes.push(index);
     }
 
@@ -1683,19 +1806,14 @@ export function validateHistoricalDataset(candles = []) {
   // If every candle has no date, treat the date field as unavailable
   // rather than marking the entire dataset invalid.
   const allDatesMissing =
-    candles.length > 0 &&
-    missingDateIndexes.length === candles.length;
+    candles.length > 0 && missingDateIndexes.length === candles.length;
 
   const issueIndexes = new Set([
     ...invalidIndexes,
     ...invalidDateIndexes,
     ...duplicateDateIndexes,
     ...outOfOrderIndexes,
-    ...(
-      allDatesMissing
-        ? []
-        : missingDateIndexes
-    )
+    ...(allDatesMissing ? [] : missingDateIndexes),
   ]);
 
   const valid = candles.length - issueIndexes.size;
@@ -1716,10 +1834,10 @@ export function validateHistoricalDataset(candles = []) {
     warnings,
     errors,
     qualityPercent: candles.length
-      ? round(valid / candles.length * 100, 2)
+      ? round((valid / candles.length) * 100, 2)
       : 0,
     disclaimer:
-      "Validation identifies structural issues. It does not verify the authenticity of market data."
+      "Validation identifies structural issues. It does not verify the authenticity of market data.",
   };
 }
 
@@ -1731,11 +1849,11 @@ export function buildHistoricalStatistics(candles = []) {
   if (!validCandleArray(candles) || candles.length < 2) {
     return {
       status: "INSUFFICIENT_DATA",
-      message: "At least two valid candles are required."
+      message: "At least two valid candles are required.",
     };
   }
 
-  const closes = candles.map(c => Number(c.close));
+  const closes = candles.map((c) => Number(c.close));
   const volumes = candles.map(getVolumeValue);
 
   let highest = -Infinity;
@@ -1761,9 +1879,7 @@ export function buildHistoricalStatistics(candles = []) {
   const returns = closes.slice(1).map((close, index) => {
     const previous = closes[index];
 
-    return previous > 0
-      ? ((close - previous) / previous) * 100
-      : 0;
+    return previous > 0 ? ((close - previous) / previous) * 100 : 0;
   });
 
   const averageReturn =
@@ -1775,24 +1891,20 @@ export function buildHistoricalStatistics(candles = []) {
       0
     ) / returns.length;
 
-  const knownVolumes = volumes.filter(value => value !== null);
+  const knownVolumes = volumes.filter((value) => value !== null);
 
   const averageVolume = knownVolumes.length
-    ? knownVolumes.reduce((sum, value) => sum + value, 0) /
-      knownVolumes.length
+    ? knownVolumes.reduce((sum, value) => sum + value, 0) / knownVolumes.length
     : null;
 
-  const positiveReturns = returns.filter(value => value > 0).length;
-  const negativeReturns = returns.filter(value => value < 0).length;
+  const positiveReturns = returns.filter((value) => value > 0).length;
+  const negativeReturns = returns.filter((value) => value < 0).length;
   const flatReturns = returns.length - positiveReturns - negativeReturns;
 
-  const rangePercent = lowest > 0
-    ? ((highest - lowest) / lowest) * 100
-    : null;
+  const rangePercent = lowest > 0 ? ((highest - lowest) / lowest) * 100 : null;
 
-  const changePercent = firstClose > 0
-    ? ((lastClose - firstClose) / firstClose) * 100
-    : null;
+  const changePercent =
+    firstClose > 0 ? ((lastClose - firstClose) / firstClose) * 100 : null;
 
   return {
     status: "OK",
@@ -1806,8 +1918,7 @@ export function buildHistoricalStatistics(candles = []) {
     averageClose: round(averageClose, 4),
 
     absoluteRange: highest - lowest,
-    rangePercent:
-      rangePercent === null ? null : round(rangePercent, 4),
+    rangePercent: rangePercent === null ? null : round(rangePercent, 4),
 
     historicalChangePercent:
       changePercent === null ? null : round(changePercent, 4),
@@ -1815,31 +1926,28 @@ export function buildHistoricalStatistics(candles = []) {
     averageReturn: round(averageReturn, 6),
     returnVolatility: round(Math.sqrt(returnVariance), 6),
 
-    averageVolume:
-      averageVolume === null ? null : round(averageVolume, 2),
+    averageVolume: averageVolume === null ? null : round(averageVolume, 2),
 
     totalVolume: knownVolumes.length
       ? knownVolumes.reduce((sum, value) => sum + value, 0)
       : null,
 
-    missingVolumeCount: volumes.filter(value => value === null).length,
+    missingVolumeCount: volumes.filter((value) => value === null).length,
 
     positiveReturnCount: positiveReturns,
     negativeReturnCount: negativeReturns,
     flatReturnCount: flatReturns,
 
-    positiveReturnPercent:
-      round((positiveReturns / returns.length) * 100, 2),
+    positiveReturnPercent: round((positiveReturns / returns.length) * 100, 2),
 
-    negativeReturnPercent:
-      round((negativeReturns / returns.length) * 100, 2),
+    negativeReturnPercent: round((negativeReturns / returns.length) * 100, 2),
 
     averageCandleRange: round(totalRange / candles.length, 4),
 
     dataQuality: analyzeDataQuality(candles),
 
     disclaimer:
-      "Descriptive statistics of the supplied historical sample only. Not a forecast."
+      "Descriptive statistics of the supplied historical sample only. Not a forecast.",
   };
 }
 
@@ -1879,10 +1987,10 @@ export function getEngineInfo() {
       "Trend Efficiency Measurement",
       "Historical Volume Analysis",
       "Advanced Dataset Validation",
-      "Historical Statistics Dashboard"
+      "Historical Statistics Dashboard",
     ],
 
     disclaimer:
-      "No live market data, trading signals, investment advice, broker connection, or order execution."
+      "No live market data, trading signals, investment advice, broker connection, or order execution.",
   };
 }
