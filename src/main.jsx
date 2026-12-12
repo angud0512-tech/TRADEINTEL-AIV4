@@ -186,13 +186,15 @@ function App() {
     [instrument, timeframe]
   );
 
-  const candles = mode === "HISTORICAL" && historical.length
-    ? historical
-    : demoCandles;
+  const candles =
+    mode === "HISTORICAL" && historical.length
+      ? historical
+      : demoCandles;
 
-  const source = mode === "HISTORICAL"
-    ? "IMPORTED HISTORICAL CSV"
-    : "SYNTHETIC DEMO DATA";
+  const source =
+    mode === "HISTORICAL"
+      ? "IMPORTED HISTORICAL CSV"
+      : "SYNTHETIC DEMO DATA";
 
   // ------------------------------------------------
   // EXISTING MARKET ENGINE
@@ -336,6 +338,7 @@ function App() {
         status: "INVALID",
         message: "Please select a CSV file."
       });
+      event.target.value = "";
       return;
     }
 
@@ -839,21 +842,15 @@ function App() {
             <Section title="V17 Rolling Volatility Analysis">
 
               <div className="metric-grid">
-                <Metric
-                  label="Status"
-                  value={rollingVolatility.status}
-                />
-
+                <Metric label="Status" value={rollingVolatility.status} />
                 <Metric
                   label="Latest Volatility"
                   value={formatNumber(rollingVolatility.latest, 4)}
                 />
-
                 <Metric
                   label="Average Volatility"
                   value={formatNumber(rollingVolatility.average, 4)}
                 />
-
                 <Metric
                   label="Period"
                   value={rollingVolatility.period ?? 20}
@@ -869,21 +866,15 @@ function App() {
             <Section title="Historical Drawdown Analysis">
 
               <div className="metric-grid">
-                <Metric
-                  label="Status"
-                  value={drawdownStudy.status}
-                />
-
+                <Metric label="Status" value={drawdownStudy.status} />
                 <Metric
                   label="Maximum Drawdown"
                   value={formatNumber(drawdownStudy.maxDrawdown, 4)}
                 />
-
                 <Metric
                   label="Current Drawdown"
                   value={formatNumber(drawdownStudy.currentDrawdown, 4)}
                 />
-
                 <Metric
                   label="Drawdown Episodes"
                   value={drawdownStudy.episodeCount ?? 0}
@@ -900,14 +891,11 @@ function App() {
             <Section title="Trend Efficiency Analysis">
 
               <div className="metric-grid">
-                <Metric
-                  label="Status"
-                  value={trendEfficiency.status}
-                />
+                <Metric label="Status" value={trendEfficiency.status} />
 
                 <Metric
                   label="Efficiency Ratio"
-                  value={formatNumber(trendEfficiency.efficiencyRatio, 4)}
+                  value={formatNumber(trendEfficiency.latest, 4)}
                 />
 
                 <Metric
@@ -931,36 +919,27 @@ function App() {
             <Section title="Historical Volume Intelligence">
 
               <div className="metric-grid">
-                <Metric
-                  label="Status"
-                  value={volumeStudy.status}
-                />
-
+                <Metric label="Status" value={volumeStudy.status} />
                 <Metric
                   label="Latest Volume"
                   value={formatNumber(volumeStudy.latestVolume, 0)}
                 />
-
                 <Metric
                   label="Average Volume"
                   value={formatNumber(volumeStudy.averageVolume, 0)}
                 />
-
                 <Metric
                   label="Volume Ratio"
                   value={formatNumber(volumeStudy.volumeRatio, 3)}
                 />
-
                 <Metric
                   label="Comparison"
                   value={volumeStudy.comparison || "N/A"}
                 />
-
                 <Metric
                   label="Total Volume"
                   value={formatNumber(volumeStudy.totalVolume, 0)}
                 />
-
                 <Metric
                   label="Zero Volume Candles"
                   value={volumeStudy.zeroVolumeCount ?? 0}
@@ -976,17 +955,14 @@ function App() {
                   label="Validation Status"
                   value={datasetValidation.status}
                 />
-
                 <Metric
                   label="Quality Score"
                   value={`${formatNumber(datasetValidation.qualityPercent, 1)}%`}
                 />
-
                 <Metric
                   label="Valid Candles"
                   value={datasetValidation.valid ?? 0}
                 />
-
                 <Metric
                   label="Invalid Candles"
                   value={datasetValidation.invalid ?? 0}
@@ -1020,7 +996,7 @@ function App() {
 
                 <Metric
                   label="Total Candles"
-                  value={historicalStatistics.totalCandles ?? candles.length}
+                  value={historicalStatistics.candleCount ?? candles.length}
                 />
 
                 <Metric
