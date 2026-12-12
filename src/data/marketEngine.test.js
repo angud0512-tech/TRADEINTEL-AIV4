@@ -58,6 +58,10 @@ function assert(condition, message) {
   }
 }
 
+function assertFinite(value, message) {
+  assert(Number.isFinite(Number(value)), message);
+}
+
 // ==========================================
 // TEST DATA
 // ==========================================
@@ -87,6 +91,11 @@ const returns = [
   -0.7, 0.4, 0.9, -0.2, 0.6
 ];
 
+const analysis = analyzeMarket(
+  candles,
+  "TEST HISTORICAL DATA"
+);
+
 // ==========================================
 // VALIDATION TESTS
 // ==========================================
@@ -97,6 +106,10 @@ test("Valid number detection", () => {
 
 test("Invalid number detection", () => {
   assert(!isValidNumber(NaN), "NaN should be invalid");
+});
+
+test("Null number detection", () => {
+  assert(!isValidNumber(null), "Null should be invalid");
 });
 
 test("Valid candle detection", () => {
@@ -121,44 +134,50 @@ test("Invalid candle detection", () => {
 
 test("EMA calculation", () => {
   const result = calculateEMA(prices, 20);
+
+  assert(Array.isArray(result), "EMA should return array");
   assert(result.length === prices.length, "EMA length mismatch");
 });
 
 test("RSI calculation", () => {
   const result = calculateRSI(prices);
+
   assert(result !== undefined, "RSI result missing");
 });
 
 test("MACD calculation", () => {
   const result = calculateMACD(prices);
+
   assert(result !== undefined, "MACD result missing");
 });
 
 test("VWAP calculation", () => {
   const result = calculateVWAP(candles);
+
   assert(result !== undefined, "VWAP result missing");
 });
 
 test("ATR calculation", () => {
   const result = calculateATR(candles);
+
   assert(result !== undefined, "ATR result missing");
 });
 
 test("SMA calculation", () => {
   const result = calculateSMA(prices, 20);
+
   assert(result !== undefined, "SMA result missing");
 });
 
 test("Bollinger Bands calculation", () => {
   const result = calculateBollingerBands(prices, 20);
+
   assert(result !== undefined, "Bollinger result missing");
 });
 
 // ==========================================
 // MARKET ANALYSIS TESTS
 // ==========================================
-
-const analysis = analyzeMarket(candles, "TEST HISTORICAL DATA");
 
 test("Market analysis", () => {
   assert(analysis !== undefined, "Analysis missing");
@@ -167,21 +186,25 @@ test("Market analysis", () => {
 
 test("Market regime detection", () => {
   const result = detectMarketRegime(analysis);
+
   assert(result !== undefined, "Regime result missing");
 });
 
 test("Historical price zones", () => {
   const result = calculateLiquidityZones(candles, 30);
+
   assert(result !== undefined, "Price zones missing");
 });
 
 test("Signal conflict detection", () => {
   const result = detectSignalConflict(analysis);
+
   assert(result !== undefined, "Conflict result missing");
 });
 
 test("Data caution detection", () => {
   const result = detectDataCaution(analysis);
+
   assert(result !== undefined, "Caution result missing");
 });
 
@@ -193,6 +216,7 @@ test("Multi-timeframe comparison", () => {
   ];
 
   const result = compareTimeframes(analyses);
+
   assert(result !== undefined, "Timeframe result missing");
 });
 
@@ -202,37 +226,48 @@ test("Multi-timeframe comparison", () => {
 
 test("Support and resistance calculation", () => {
   const result = calculateSupportResistance(candles, 60);
+
   assert(result !== undefined, "Support/resistance missing");
 });
 
 test("Swing point detection", () => {
   const result = detectSwingPoints(candles, 2);
+
   assert(result !== undefined, "Swing points missing");
 });
 
 test("Data quality analysis", () => {
   const result = analyzeDataQuality(candles);
+
   assert(result !== undefined, "Data quality missing");
 });
 
 test("Historical pattern comparison", () => {
   const result = compareHistoricalPatterns(candles, 30);
+
   assert(result !== undefined, "Pattern comparison missing");
 });
 
 test("Performance metrics", () => {
   const result = calculatePerformanceMetrics(returns);
+
   assert(result !== undefined, "Performance metrics missing");
 });
 
 test("Historical range analysis", () => {
   const result = analyzeHistoricalRange(candles);
+
   assert(result !== undefined, "Range analysis missing");
 });
 
 test("Engine information", () => {
   const result = getEngineInfo();
+
   assert(result !== undefined, "Engine information missing");
+  assert(result.version !== undefined, "Engine version missing");
+  assert(result.liveData === false, "Live data must remain disabled");
+  assert(result.brokerConnection === false, "Broker connection must remain disabled");
+  assert(result.orderExecution === false, "Order execution must remain disabled");
 });
 
 // ==========================================
@@ -245,7 +280,10 @@ test("Rolling volatility calculation", () => {
   assert(result !== undefined, "Volatility result missing");
   assert(typeof result === "object", "Invalid volatility result");
   assert(Array.isArray(result.values), "Volatility values missing");
-  assert(result.values.length === candles.length, "Volatility length mismatch");
+  assert(
+    result.values.length === candles.length,
+    "Volatility length mismatch"
+  );
 });
 
 test("Historical drawdown analysis", () => {
@@ -254,7 +292,12 @@ test("Historical drawdown analysis", () => {
   assert(result !== undefined, "Drawdown result missing");
   assert(typeof result === "object", "Invalid drawdown result");
   assert(Array.isArray(result.values), "Drawdown values missing");
-  assert(result.values.length === candles.length, "Drawdown length mismatch");
+  assert(
+    result.values.length === candles.length,
+    "Drawdown length mismatch"
+  );
+
+  assertFinite(result.maxDrawdown, "Maximum drawdown should be numeric");
 });
 
 test("Trend efficiency calculation", () => {
@@ -262,6 +305,7 @@ test("Trend efficiency calculation", () => {
 
   assert(result !== undefined, "Trend efficiency missing");
   assert(typeof result === "object", "Invalid trend efficiency result");
+  assert(result.status !== undefined, "Trend efficiency status missing");
 });
 
 test("Historical volume analysis", () => {
@@ -269,6 +313,8 @@ test("Historical volume analysis", () => {
 
   assert(result !== undefined, "Volume analysis missing");
   assert(typeof result === "object", "Invalid volume analysis");
+  assertFinite(result.latestVolume, "Latest volume should be numeric");
+  assertFinite(result.averageVolume, "Average volume should be numeric");
 });
 
 test("Historical dataset validation", () => {
@@ -276,6 +322,9 @@ test("Historical dataset validation", () => {
 
   assert(result !== undefined, "Dataset validation missing");
   assert(typeof result === "object", "Invalid dataset validation");
+  assert(result.status !== undefined, "Validation status missing");
+  assert(result.valid === candles.length, "Valid candle count mismatch");
+  assert(result.invalid === 0, "Valid dataset should have zero invalid candles");
 });
 
 test("Historical statistics builder", () => {
@@ -283,6 +332,21 @@ test("Historical statistics builder", () => {
 
   assert(result !== undefined, "Historical statistics missing");
   assert(typeof result === "object", "Invalid historical statistics");
+
+  assert(
+    result.candleCount === candles.length,
+    "Candle count mismatch"
+  );
+
+  assert(
+    result.totalCandles === candles.length,
+    "Total candles mismatch"
+  );
+
+  assertFinite(result.highest, "Highest price should be numeric");
+  assertFinite(result.lowest, "Lowest price should be numeric");
+  assertFinite(result.averageClose, "Average close should be numeric");
+  assertFinite(result.averageVolume, "Average volume should be numeric");
 });
 
 // ==========================================
