@@ -29,26 +29,30 @@ function hasPattern(result, name) {
   return result.patterns.some(pattern => pattern.name === name);
 }
 
+function sampleCandles() {
+  return [
+    { open: 100, high: 110, low: 90, close: 105 },
+    { open: 105, high: 115, low: 100, close: 110 },
+    { open: 100, high: 110, low: 90, close: 100.5 }
+  ];
+}
+
 // 1. Insufficient data
 test("Insufficient data detection", () => {
   const result = detectCandlePatterns([]);
   assert(result.status === "INSUFFICIENT_DATA", "Expected insufficient data");
 });
 
-// 2. Less than three candles
+// 2. Minimum candle count
 test("Minimum candle count", () => {
-  const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 }
-  ]);
+  const result = detectCandlePatterns(sampleCandles().slice(0, 2));
   assert(result.status === "INSUFFICIENT_DATA", "Expected insufficient data");
 });
 
-// 3. Invalid candle
+// 3. Invalid OHLC
 test("Invalid OHLC detection", () => {
   const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
+    ...sampleCandles().slice(0, 2),
     { open: 100, high: 90, low: 95, close: 105 }
   ]);
   assert(result.status === "INVALID_DATA", "Invalid OHLC not detected");
@@ -56,19 +60,14 @@ test("Invalid OHLC detection", () => {
 
 // 4. Doji
 test("Doji detection", () => {
-  const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
-    { open: 100, high: 110, low: 90, close: 100.5 }
-  ]);
+  const result = detectCandlePatterns(sampleCandles());
   assert(hasPattern(result, "Doji"), "Doji not detected");
 });
 
 // 5. Hammer-like
 test("Hammer-like detection", () => {
   const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
+    ...sampleCandles().slice(0, 2),
     { open: 108, high: 110, low: 95, close: 109 }
   ]);
   assert(hasPattern(result, "Hammer-like"), "Hammer-like not detected");
@@ -77,8 +76,7 @@ test("Hammer-like detection", () => {
 // 6. Shooting Star-like
 test("Shooting Star-like detection", () => {
   const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
+    ...sampleCandles().slice(0, 2),
     { open: 109, high: 125, low: 108, close: 110 }
   ]);
   assert(hasPattern(result, "Shooting Star-like"), "Shooting Star-like not detected");
@@ -144,12 +142,12 @@ test("Dark Cloud Cover detection", () => {
   assert(hasPattern(result, "Dark Cloud Cover"), "Dark Cloud Cover not detected");
 });
 
-// 13. Bullish Harami
+// 13. Bullish Harami - corrected
 test("Bullish Harami detection", () => {
   const result = detectCandlePatterns([
     { open: 100, high: 110, low: 90, close: 105 },
     { open: 110, high: 112, low: 98, close: 100 },
-    { open: 105, high: 106, low: 102, close: 104 }
+    { open: 102, high: 106, low: 101, close: 105 }
   ]);
   assert(hasPattern(result, "Bullish Harami"), "Bullish Harami not detected");
 });
@@ -166,11 +164,7 @@ test("Bearish Harami detection", () => {
 
 // 15. Pattern count consistency
 test("Pattern count consistency", () => {
-  const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
-    { open: 100, high: 110, low: 90, close: 100.5 }
-  ]);
+  const result = detectCandlePatterns(sampleCandles());
   assert(result.patternCount === result.patterns.length, "Pattern count mismatch");
 });
 
@@ -186,7 +180,7 @@ test("Non-array input", () => {
   assert(result.status === "INSUFFICIENT_DATA", "Unexpected status");
 });
 
-// 18. Flat candle
+// 18. Zero range candle
 test("Zero range candle handling", () => {
   const result = detectCandlePatterns([
     { open: 100, high: 110, low: 90, close: 105 },
@@ -197,22 +191,17 @@ test("Zero range candle handling", () => {
   assert(result.patternCount === 0, "Flat candle should not create patterns");
 });
 
-// 19. Disclaimer
+// 19. Educational disclaimer
 test("Educational disclaimer exists", () => {
-  const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
-    { open: 100, high: 110, low: 90, close: 100.5 }
-  ]);
+  const result = detectCandlePatterns(sampleCandles());
   assert(typeof result.disclaimer === "string", "Disclaimer missing");
   assert(result.disclaimer.includes("not predictions"), "Disclaimer text mismatch");
 });
 
-// 20. Invalid candle object
+// 20. Null candle
 test("Null candle rejection", () => {
   const result = detectCandlePatterns([
-    { open: 100, high: 110, low: 90, close: 105 },
-    { open: 105, high: 115, low: 100, close: 110 },
+    ...sampleCandles().slice(0, 2),
     null
   ]);
   assert(result.status === "INVALID_DATA", "Null candle not rejected");
