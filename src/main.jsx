@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
@@ -176,6 +176,10 @@ function App() {
   const [historical, setHistorical] = useState([]);
   const [uploadResult, setUploadResult] = useState(null);
   const [activeTab, setActiveTab] = useState("Overview");
+  const [isReadingCSV, setIsReadingCSV] = useState(false);
+
+  // Android-compatible file input reference
+  const csvInputRef = useRef(null);
 
   // ------------------------------------------------
   // DATA SOURCE
@@ -192,7 +196,7 @@ function App() {
       : demoCandles;
 
   const source =
-    mode === "HISTORICAL"
+    mode === "HISTORICAL" && historical.length
       ? "IMPORTED HISTORICAL CSV"
       : "SYNTHETIC DEMO DATA";
 
@@ -325,34 +329,67 @@ function App() {
   );
 
   // ------------------------------------------------
+  // CSV FILE PICKER
+  // ------------------------------------------------
+
+  function openCSVPicker() {
+    setUploadResult(null);
+    setActiveTab("Historical Study");
+
+    // Must be triggered directly by a user click
+    if (csvInputRef.current) {
+      csvInputRef.current.click();
+    } else {
+      setUploadResult({
+        status: "INVALID",
+        message: "CSV file selector is unavailable. Please reload the app."
+      });
+    }
+  }
+
+  // ------------------------------------------------
   // CSV IMPORT
   // ------------------------------------------------
 
   function handleCSVUpload(event) {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
+
+    // Reset input so the same file can be selected again
+    event.target.value = "";
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setUploadResult({
         status: "INVALID",
         message: "Please select a CSV file."
       });
-      event.target.value = "";
       return;
     }
+
+    if (isReadingCSV) {
+      return;
+    }
+
+    setIsReadingCSV(true);
 
     const reader = new FileReader();
 
     reader.onload = () => {
       try {
-        const result = parseHistoricalCSV(
-          String(reader.result || "")
-        );
+        const csvText = String(reader.result || "");
+
+        if (!csvText.trim()) {
+          throw new Error("Selected CSV file is empty.");
+        }
+
+        const result = parseHistoricalCSV(csvText);
 
         setUploadResult(result);
 
-        if (result.status === "OK") {
+        if (result.status === "OK" && result.candles?.length) {
           setHistorical(result.candles);
           setMode("HISTORICAL");
           setActiveTab("Historical Study");
@@ -362,6 +399,8 @@ function App() {
           status: "INVALID",
           message: error.message || "CSV processing failed."
         });
+      } finally {
+        setIsReadingCSV(false);
       }
     };
 
@@ -370,16 +409,36 @@ function App() {
         status: "INVALID",
         message: "Unable to read the selected file."
       });
+
+      setIsReadingCSV(false);
     };
 
-    reader.readAsText(file);
-    event.target.value = "";
+    reader.onabort = () => {
+      setUploadResult({
+        status: "INVALID",
+        message: "CSV file reading was cancelled."
+      });
+
+      setIsReadingCSV(false);
+    };
+
+    try {
+      reader.readAsText(file);
+    } catch (error) {
+      setUploadResult({
+        status: "INVALID",
+        message: error.message || "Unable to open CSV file."
+      });
+
+      setIsReadingCSV(false);
+    }
   }
 
   function useDemoData() {
     setMode("DEMO");
     setHistorical([]);
     setUploadResult(null);
+    setIsReadingCSV(false);
   }
 
   // ------------------------------------------------
@@ -426,7 +485,11 @@ function App() {
             <button
               className={mode === "HISTORICAL" ? "selected" : ""}
               onClick={() => {
-                if (historical.length) setMode("HISTORICAL");
+                if (historical.length) {
+                  setMode("HISTORICAL");
+                } else {
+                  openCSVPicker();
+                }
               }}
             >
               CSV
@@ -596,11 +659,36 @@ function App() {
               </p>
 
               <div style={{ marginTop: 14 }}>
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={handleCSVUpload}
-                />
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={openCSVPicker}
+                  disabled={isReadingCSV}
+                >
+                  {isReadingCSV ? "Reading CSV..." : "Select CSV File"}
+                </button>
+              </div>
+
+              {/* Keep native input available as a fallback */}
+              <div style={{ marginTop: 12 }}>
+                <label>
+                  <span className="tiny muted">
+                    Or choose a file directly:
+                  </span>
+
+                  <input
+                    ref={csvInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCSVUpload}
+                    disabled={isReadingCSV}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      marginTop: 8
+                    }}
+                  />
+                </label>
               </div>
 
               <div style={{ marginTop: 12 }}>
