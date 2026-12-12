@@ -1,4 +1,3 @@
-
 // TRADEINTEL AI V17
 // Historical CSV Import & Validation Engine
 // Educational / Historical Data Only
@@ -97,10 +96,8 @@ function isValidDate(value) {
 
   const input = String(value).trim();
 
-  // Reject impossible ISO calendar dates instead of allowing Date.parse()
-  // to normalize values such as February 30 into a different date.
   const isoMatch = input.match(
-    /^(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d+))?)?(Z|[+-]\\d{2}:?\\d{2})?)?$/
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:?\d{2})?)?$/
   );
 
   if (isoMatch) {
@@ -110,7 +107,10 @@ function isValidDate(value) {
     const hour = Number(isoMatch[4] || 0);
     const minute = Number(isoMatch[5] || 0);
     const second = Number(isoMatch[6] || 0);
-    const calendarDate = new Date(Date.UTC(year, month - 1, day));
+
+    const calendarDate = new Date(
+      Date.UTC(year, month - 1, day)
+    );
 
     if (
       calendarDate.getUTCFullYear() !== year ||
@@ -161,10 +161,6 @@ export function parseHistoricalCSV(text) {
     );
   }
 
-  // --------------------------------------------------
-  // HEADER MAPPING
-  // --------------------------------------------------
-
   const headers = records[0].values.map(normalizeHeader);
 
   const aliases = {
@@ -195,10 +191,6 @@ export function parseHistoricalCSV(text) {
       matches.length > 0 ? matches[0] : -1;
   });
 
-  // --------------------------------------------------
-  // REQUIRED COLUMNS
-  // --------------------------------------------------
-
   const requiredFields = [
     "open",
     "high",
@@ -216,10 +208,6 @@ export function parseHistoricalCSV(text) {
       missingFields.join(", ")
     );
   }
-
-  // --------------------------------------------------
-  // DATA PROCESSING
-  // --------------------------------------------------
 
   const candles = [];
   const errors = [];
@@ -246,17 +234,10 @@ export function parseHistoricalCSV(text) {
         : values[index];
     }
 
-    // OHLC values
-
     const open = parseNumber(getValue("open"));
     const high = parseNumber(getValue("high"));
     const low = parseNumber(getValue("low"));
     const close = parseNumber(getValue("close"));
-
-    // Volume handling:
-    // Missing column = 0 (backward compatibility)
-    // Blank cell in existing column = null
-    // Actual zero = 0
 
     const rawVolume = getValue("volume");
 
@@ -275,15 +256,11 @@ export function parseHistoricalCSV(text) {
           ? null
           : parseNumber(rawVolume);
 
-    // Date handling
-
     const rawDate = getValue("date");
 
     const date = rawDate
       ? String(rawDate).trim()
       : "";
-
-    // Numeric validation
 
     if (
       !Number.isFinite(open) ||
@@ -297,8 +274,6 @@ export function parseHistoricalCSV(text) {
       );
       return;
     }
-
-    // OHLCV validation
 
     if (
       open <= 0 ||
@@ -318,8 +293,6 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    // Date validation
-
     if (!isValidDate(date)) {
       errors.push(
         `Line ${lineNumber}: Invalid date/time`
@@ -327,15 +300,11 @@ export function parseHistoricalCSV(text) {
       return;
     }
 
-    // Volume statistics
-
     if (volumeMissing) {
       missingVolumeRows++;
     } else if (volume === 0) {
       zeroVolumeRows++;
     }
-
-    // Valid candle
 
     candles.push({
       date,
@@ -370,21 +339,13 @@ export function parseHistoricalCSV(text) {
 
   return {
     status,
-
     candles,
-
     totalRows: records.length - 1,
-
     validRows: candles.length,
-
     invalidRows: errors.length,
-
     errorCount: errors.length,
-
     missingVolumeRows,
-
     zeroVolumeRows,
-
     errors: errors.slice(0, 20),
 
     message:
