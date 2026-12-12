@@ -1,4 +1,3 @@
-
 // TRADEINTEL AI V17
 // Market Engine Test Suite
 // Educational / Historical Data Only
@@ -31,7 +30,7 @@ import {
   calculateTrendEfficiency,
   analyzeHistoricalVolume,
   validateHistoricalDataset,
-  buildHistoricalStatistics
+  buildHistoricalStatistics,
 } from "./marketEngine.js";
 
 // ==========================================
@@ -61,7 +60,10 @@ function assertFinite(value, message) {
 }
 
 function assertEqual(actual, expected, message) {
-  assert(actual === expected, `${message}. Expected ${expected}, received ${actual}`);
+  assert(
+    actual === expected,
+    `${message}. Expected ${expected}, received ${actual}`
+  );
 }
 
 // ==========================================
@@ -80,16 +82,13 @@ const candles = Array.from({ length: 120 }, (_, i) => {
     high,
     low,
     close,
-    volume: 1000 + i * 10
+    volume: 1000 + i * 10,
   };
 });
 
-const prices = candles.map(c => c.close);
+const prices = candles.map((c) => c.close);
 
-const returns = [
-  1.2, -0.5, 0.8, -0.3, 1.5,
-  -0.7, 0.4, 0.9, -0.2, 0.6
-];
+const returns = [1.2, -0.5, 0.8, -0.3, 1.5, -0.7, 0.4, 0.9, -0.2, 0.6];
 
 const analysis = analyzeMarket(candles, "TEST HISTORICAL DATA");
 
@@ -127,7 +126,7 @@ test("Invalid candle detection", () => {
     high: 90,
     low: 95,
     close: 105,
-    volume: 1000
+    volume: 1000,
   };
 
   assert(!isValidCandle(invalid), "Invalid OHLC should fail");
@@ -195,7 +194,11 @@ test("MACD calculation", () => {
   const result = calculateMACD(prices);
   assertEqual(result.macd.length, prices.length, "MACD length mismatch");
   assertEqual(result.signal.length, prices.length, "Signal length mismatch");
-  assertEqual(result.histogram.length, prices.length, "Histogram length mismatch");
+  assertEqual(
+    result.histogram.length,
+    prices.length,
+    "Histogram length mismatch"
+  );
 });
 
 test("MACD invalid input", () => {
@@ -209,13 +212,16 @@ test("VWAP calculation", () => {
 });
 
 test("VWAP zero volume", () => {
-  const zeroVolumeCandles = candles.slice(0, 3).map(c => ({
+  const zeroVolumeCandles = candles.slice(0, 3).map((c) => ({
     ...c,
-    volume: 0
+    volume: 0,
   }));
 
   const result = calculateVWAP(zeroVolumeCandles);
-  assert(result.every(value => value === null), "Zero-volume VWAP should be null");
+  assert(
+    result.every((value) => value === null),
+    "Zero-volume VWAP should be null"
+  );
 });
 
 test("ATR calculation", () => {
@@ -243,7 +249,11 @@ test("SMA known values", () => {
 test("Bollinger Bands calculation", () => {
   const result = calculateBollingerBands(prices, 20);
   assertEqual(result.upper.length, prices.length, "Upper band length mismatch");
-  assertEqual(result.middle.length, prices.length, "Middle band length mismatch");
+  assertEqual(
+    result.middle.length,
+    prices.length,
+    "Middle band length mismatch"
+  );
   assertEqual(result.lower.length, prices.length, "Lower band length mismatch");
 });
 
@@ -306,11 +316,23 @@ test("Multi-timeframe comparison", () => {
   const analyses = [
     analysis,
     analyzeMarket(candles.slice(0, 80), "TEST"),
-    analyzeMarket(candles.slice(20), "TEST")
+    analyzeMarket(candles.slice(20), "TEST"),
   ];
 
   const result = compareTimeframes(analyses);
   assertEqual(result.status, "OK", "Timeframe comparison status");
+});
+
+test("Single valid timeframe is insufficient for comparison", () => {
+  const result = compareTimeframes([analysis]);
+  assertEqual(result.status, "INSUFFICIENT_DATA", "Single timeframe status");
+  assertEqual(result.timeframeCount, 1, "Single timeframe count");
+});
+
+test("No valid timeframes is insufficient for comparison", () => {
+  const result = compareTimeframes([{ status: "UNAVAILABLE" }]);
+  assertEqual(result.status, "INSUFFICIENT_DATA", "No valid timeframe status");
+  assertEqual(result.timeframeCount, 0, "No valid timeframe count");
 });
 
 test("Invalid timeframe input", () => {
@@ -366,8 +388,16 @@ test("Engine information", () => {
 
   assertEqual(result.version, "V17", "Engine version");
   assertEqual(result.liveData, false, "Live data must remain disabled");
-  assertEqual(result.brokerConnection, false, "Broker connection must remain disabled");
-  assertEqual(result.orderExecution, false, "Order execution must remain disabled");
+  assertEqual(
+    result.brokerConnection,
+    false,
+    "Broker connection must remain disabled"
+  );
+  assertEqual(
+    result.orderExecution,
+    false,
+    "Order execution must remain disabled"
+  );
 });
 
 // ==========================================
@@ -377,7 +407,11 @@ test("Engine information", () => {
 test("Rolling volatility calculation", () => {
   const result = calculateRollingVolatility(candles, 20);
   assertEqual(result.status, "OK", "Rolling volatility status");
-  assertEqual(result.values.length, candles.length, "Volatility length mismatch");
+  assertEqual(
+    result.values.length,
+    candles.length,
+    "Volatility length mismatch"
+  );
   assertFinite(result.latest, "Latest volatility should be finite");
 });
 
@@ -397,14 +431,18 @@ test("Drawdown recovery episode", () => {
   const sample = [
     { open: 100, high: 101, low: 99, close: 100, volume: 10 },
     { open: 90, high: 91, low: 89, close: 90, volume: 10 },
-    { open: 100, high: 101, low: 99, close: 100, volume: 10 }
+    { open: 100, high: 101, low: 99, close: 100, volume: 10 },
   ];
 
   const result = analyzeHistoricalDrawdown(sample);
 
   assertEqual(result.status, "OK", "Recovery drawdown status");
   assertEqual(result.episodeCount, 1, "Recovery episode count");
-  assertEqual(result.drawdowns[0].recovered, true, "Episode should be recovered");
+  assertEqual(
+    result.drawdowns[0].recovered,
+    true,
+    "Episode should be recovered"
+  );
   assertEqual(result.drawdowns[0].recoveryIndex, 2, "Recovery index");
   assertEqual(result.maxDrawdown, 10, "Maximum drawdown percentage");
 });
@@ -412,13 +450,17 @@ test("Drawdown recovery episode", () => {
 test("Drawdown active episode", () => {
   const sample = [
     { open: 100, high: 101, low: 99, close: 100, volume: 10 },
-    { open: 90, high: 91, low: 89, close: 90, volume: 10 }
+    { open: 90, high: 91, low: 89, close: 90, volume: 10 },
   ];
 
   const result = analyzeHistoricalDrawdown(sample);
 
   assertEqual(result.episodeCount, 1, "Active episode count");
-  assertEqual(result.drawdowns[0].recovered, false, "Episode should remain active");
+  assertEqual(
+    result.drawdowns[0].recovered,
+    false,
+    "Episode should remain active"
+  );
 });
 
 test("Trend efficiency calculation", () => {
@@ -433,7 +475,7 @@ test("Trend efficiency zero movement", () => {
     high: 101,
     low: 99,
     close: 100,
-    volume: 10
+    volume: 10,
   }));
 
   const result = calculateTrendEfficiency(sample, 2);
@@ -450,7 +492,7 @@ test("Historical volume analysis", () => {
 test("Historical volume uses previous full period", () => {
   const sample = candles.slice(0, 4).map((candle, index) => ({
     ...candle,
-    volume: [10, 20, 30, 40][index]
+    volume: [10, 20, 30, 40][index],
   }));
   const result = analyzeHistoricalVolume(sample, 2);
   assertEqual(result.averageVolume, 25, "Previous two-candle average");
@@ -461,7 +503,7 @@ test("Historical volume uses previous full period", () => {
 test("Historical volume preserves totals when latest volume is missing", () => {
   const sample = candles.slice(0, 4).map((candle, index) => ({
     ...candle,
-    volume: index === 3 ? null : [10, 20, 30, 40][index]
+    volume: index === 3 ? null : [10, 20, 30, 40][index],
   }));
   const result = analyzeHistoricalVolume(sample, 2);
   assertEqual(result.status, "PARTIAL", "Missing latest volume status");
@@ -472,9 +514,9 @@ test("Historical volume preserves totals when latest volume is missing", () => {
 });
 
 test("Historical volume zero-volume dataset", () => {
-  const sample = candles.slice(0, 30).map(c => ({
+  const sample = candles.slice(0, 30).map((c) => ({
     ...c,
-    volume: 0
+    volume: 0,
   }));
 
   const result = analyzeHistoricalVolume(sample, 20);
@@ -495,42 +537,50 @@ test("Historical dataset validation", () => {
 test("Historical dataset duplicate dates", () => {
   const sample = [
     { ...candles[0], date: "2026-01-01T10:00:00Z" },
-    { ...candles[1], date: "2026-01-01T10:00:00Z" }
+    { ...candles[1], date: "2026-01-01T10:00:00Z" },
   ];
 
   const result = validateHistoricalDataset(sample);
-  assert(result.duplicateDateIndexes.includes(1), "Duplicate date should be detected");
+  assert(
+    result.duplicateDateIndexes.includes(1),
+    "Duplicate date should be detected"
+  );
   assertEqual(result.status, "WARNING", "Duplicate date warning");
 });
 
 test("Historical dataset out-of-order dates", () => {
   const sample = [
     { ...candles[0], date: "2026-01-02T10:00:00Z" },
-    { ...candles[1], date: "2026-01-01T10:00:00Z" }
+    { ...candles[1], date: "2026-01-01T10:00:00Z" },
   ];
 
   const result = validateHistoricalDataset(sample);
-  assert(result.outOfOrderIndexes.includes(1), "Out-of-order date should be detected");
+  assert(
+    result.outOfOrderIndexes.includes(1),
+    "Out-of-order date should be detected"
+  );
   assertEqual(result.status, "WARNING", "Out-of-order warning");
 });
 
 test("Historical dataset invalid date", () => {
-  const sample = [
-    { ...candles[0], date: "not-a-date" }
-  ];
+  const sample = [{ ...candles[0], date: "not-a-date" }];
 
   const result = validateHistoricalDataset(sample);
-  assert(result.invalidDateIndexes.includes(0), "Invalid date should be detected");
+  assert(
+    result.invalidDateIndexes.includes(0),
+    "Invalid date should be detected"
+  );
   assertEqual(result.status, "WARNING", "Invalid date warning");
 });
 
 test("Historical dataset missing date", () => {
-  const sample = [
-    { open: 100, high: 102, low: 99, close: 101, volume: 10 }
-  ];
+  const sample = [{ open: 100, high: 102, low: 99, close: 101, volume: 10 }];
 
   const result = validateHistoricalDataset(sample);
-  assert(result.missingDateIndexes.includes(0), "Missing date should be detected");
+  assert(
+    result.missingDateIndexes.includes(0),
+    "Missing date should be detected"
+  );
 });
 
 test("Historical statistics builder", () => {
@@ -548,7 +598,11 @@ test("Historical statistics builder", () => {
 
 test("Historical statistics insufficient data", () => {
   const result = buildHistoricalStatistics(candles.slice(0, 1));
-  assertEqual(result.status, "INSUFFICIENT_DATA", "Insufficient statistics status");
+  assertEqual(
+    result.status,
+    "INSUFFICIENT_DATA",
+    "Insufficient statistics status"
+  );
 });
 
 // ==========================================
@@ -565,9 +619,7 @@ console.log("FAILED:", failed);
 console.log("==================================");
 
 if (failed > 0) {
-  throw new Error(
-    `${failed} test(s) failed. Check the error messages above.`
-  );
+  throw new Error(`${failed} test(s) failed. Check the error messages above.`);
 }
 
 console.log("ALL TESTS PASSED");
