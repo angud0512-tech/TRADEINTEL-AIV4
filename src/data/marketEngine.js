@@ -1,5 +1,5 @@
 
-// TRADEINTEL AI V15
+// TRADEINTEL AI V17
 // Advanced Historical Market Intelligence Engine
 // Educational / Historical / Synthetic Data Only
 // No live market data, broker connection, or order execution.
@@ -48,6 +48,14 @@ export function isValidCandle(candle) {
 function cleanValues(values = []) {
   if (!Array.isArray(values)) return [];
   return values.map(Number);
+}
+
+function validCandleArray(candles) {
+  return Array.isArray(candles) && candles.every(isValidCandle);
+}
+
+function round(value, digits = 4) {
+  return Number(value.toFixed(digits));
 }
 
 // ==================================================
@@ -248,7 +256,11 @@ export function calculateATR(candles = [], period = 14) {
 // 8. BOLLINGER BANDS
 // ==================================================
 
-export function calculateBollingerBands(values = [], period = 20, multiplier = 2) {
+export function calculateBollingerBands(
+  values = [],
+  period = 20,
+  multiplier = 2
+) {
   const data = cleanValues(values);
 
   if (
@@ -982,13 +994,474 @@ export function analyzeHistoricalRange(candles = []) {
 }
 
 // ==================================================
-// 21. ENGINE INFORMATION
+// 21. V17 ROLLING VOLATILITY
+// ==================================================
+
+export function calculateRollingVolatility(candles = [], period = 20) {
+  if (
+    !validCandleArray(candles) ||
+    !Number.isInteger(period) ||
+    period < 2 ||
+    candles.length <= period
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      values: [],
+      latest: null
+    };
+  }
+
+  const closes = candles.map(c => Number(c.close));
+  const returns = closes.slice(1).map((close, index) => {
+    const previous = closes[index];
+    return previous > 0 ? (close - previous) / previous * 100 : null;
+  });
+
+  const values = Array(candles.length).fill(null);
+
+  for (let i = period; i < candles.length; i++) {
+    const window = returns.slice(i - period, i);
+
+    if (window.some(value => !Number.isFinite(value))) continue;
+
+    const mean = window.reduce((sum, value) => sum + value, 0) / period;
+
+    const variance = window.reduce(
+      (sum, value) => sum + Math.pow(value - mean, 2),
+      0
+    ) / period;
+
+    values[i] = round(Math.sqrt(variance), 6);
+  }
+
+  const validValues = values.filter(Number.isFinite);
+  const latest = validValues.length
+    ? validValues[validValues.length - 1]
+    : null;
+
+  return {
+    status: latest === null ? "INSUFFICIENT_DATA" : "OK",
+    period,
+    values,
+    latest,
+    average: validValues.length
+      ? round(validValues.reduce((a, b) => a + b, 0) / validValues.length, 6)
+      : null,
+    method: "Rolling standard deviation of percentage close-to-close changes.",
+    disclaimer: "Historical volatility is descriptive and does not predict future movement."
+  };
+}
+
+// ==================================================
+// 22. V17 HISTORICAL DRAWDOWN
+// ==================================================
+
+export function analyzeHistoricalDrawdown(candles = []) {
+  if (!validCandleArray(candles) || candles.length < 2) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      maxDrawdown: null,
+      drawdowns: []
+    };
+  }
+
+  let peak = Number(candles[0].close);
+  let peakIndex = 0;
+  let maxDrawdown = 0;
+  let maxDrawdownPeakIndex = 0;
+  let maxDrawdownTroughIndex = 0;
+
+  let activeEpisode = null;
+  const drawdowns = [];
+  const values = [];
+
+  candles.forEach((candle, index) => {
+    const close = Number(candle.close);
+
+    if (close > peak) {
+      if (activeEpisode) {
+        activeEpisode.recoveryIndex = index;
+        activeEpisode.recovered = true;
+        drawdowns.push(activeEpisode);
+        activeEpisode = null;
+      }
+
+      peak = close;
+      peakIndex = index;
+    }
+
+    const drawdown = peak > 0
+      ? (peak - close) / peak * 100
+      : 0;
+
+    values.push(round(drawdown, 4));
+
+    if (drawdown > maxDrawdown) {
+      maxDrawdown = drawdown;
+      maxDrawdownPeakIndex = peakIndex;
+      maxDrawdownTroughIndex = index;
+    }
+
+    if (drawdown > 0 && !activeEpisode) {
+      activeEpisode = {
+        peakIndex,
+        troughIndex: index,
+        peakPrice: peak,
+        troughPrice: close,
+        maxDrawdown: round(drawdown, 4),
+        recovered: false,
+        recoveryIndex: null
+      };
+    } else if (drawdown > 0 && activeEpisode) {
+      if (drawdown > activeEpisode.maxDrawdown) {
+        activeEpisode.maxDrawdown = round(drawdown, 4);
+        activeEpisode.troughIndex = index;
+        activeEpisode.troughPrice = close;
+      }
+    }
+  });
+
+  if (activeEpisode) {
+    drawdowns.push(activeEpisode);
+  }
+
+  return {
+    status: "OK",
+    maxDrawdown: round(maxDrawdown, 4),
+    maxDrawdownPeakIndex,
+    maxDrawdownTroughIndex,
+    currentDrawdown: values[values.length - 1],
+    values,
+    episodeCount: drawdowns.length,
+    drawdowns,
+    disclaimer: "Price drawdown is measured from prior closing-price peaks. It is not a portfolio result."
+  };
+}
+
+// ==================================================
+// 23. V17 TREND EFFICIENCY
+// ==================================================
+
+export function calculateTrendEfficiency(candles = [], period = 20) {
+  if (
+    !validCandleArray(candles) ||
+    !Number.isInteger(period) ||
+    period < 2 ||
+    candles.length <= period
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      values: [],
+      latest: null
+    };
+  }
+
+  const closes = candles.map(c => Number(c.close));
+  const values = Array(candles.length).fill(null);
+
+  for (let i = period; i < closes.length; i++) {
+    const start = closes[i - period];
+    const end = closes[i];
+
+    let pathLength = 0;
+
+    for (let j = i - period + 1; j <= i; j++) {
+      pathLength += Math.abs(closes[j] - closes[j - 1]);
+    }
+
+    if (pathLength === 0) {
+      values[i] = 0;
+      continue;
+    }
+
+    const netChange = Math.abs(end - start);
+    values[i] = round(Math.min(1, netChange / pathLength), 4);
+  }
+
+  const validValues = values.filter(Number.isFinite);
+  const latest = validValues.length
+    ? validValues[validValues.length - 1]
+    : null;
+
+  let description = "Unavailable";
+
+  if (latest !== null) {
+    if (latest >= 0.7) {
+      description = "Higher directional efficiency";
+    } else if (latest >= 0.35) {
+      description = "Moderate directional efficiency";
+    } else {
+      description = "Lower directional efficiency";
+    }
+  }
+
+  const first = closes[closes.length - 1 - period];
+  const last = closes[closes.length - 1];
+
+  return {
+    status: latest === null ? "INSUFFICIENT_DATA" : "OK",
+    period,
+    values,
+    latest,
+    average: validValues.length
+      ? round(validValues.reduce((a, b) => a + b, 0) / validValues.length, 4)
+      : null,
+    direction: last > first ? "UPWARD" : last < first ? "DOWNWARD" : "FLAT",
+    description,
+    disclaimer: "Efficiency describes the path of historical prices, not future direction."
+  };
+}
+
+// ==================================================
+// 24. V17 HISTORICAL VOLUME ANALYSIS
+// ==================================================
+
+export function analyzeHistoricalVolume(candles = [], period = 20) {
+  if (
+    !validCandleArray(candles) ||
+    !Number.isInteger(period) ||
+    period < 1 ||
+    candles.length < period
+  ) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      averageVolume: null,
+      latestVolume: null
+    };
+  }
+
+  const volumes = candles.map(c => Number(c.volume) || 0);
+  const averageSeries = calculateSMA(volumes, period);
+  const latestVolume = volumes[volumes.length - 1];
+  const averageVolume = averageSeries[averageSeries.length - 1];
+
+  const ratio = averageVolume > 0
+    ? latestVolume / averageVolume
+    : null;
+
+  let comparison = "UNAVAILABLE";
+
+  if (ratio !== null) {
+    if (ratio > 1.5) {
+      comparison = "ABOVE RECENT AVERAGE";
+    } else if (ratio < 0.5) {
+      comparison = "BELOW RECENT AVERAGE";
+    } else {
+      comparison = "NEAR RECENT AVERAGE";
+    }
+  }
+
+  const totalVolume = volumes.reduce((sum, value) => sum + value, 0);
+
+  return {
+    status: "OK",
+    period,
+    values: averageSeries,
+    latestVolume,
+    averageVolume: round(averageVolume, 2),
+    volumeRatio: ratio === null ? null : round(ratio, 4),
+    comparison,
+    totalVolume,
+    zeroVolumeCount: volumes.filter(value => value === 0).length,
+    disclaimer: "Volume comparisons depend on the quality and consistency of the supplied dataset."
+  };
+}
+
+// ==================================================
+// 25. V17 ADVANCED DATASET VALIDATION
+// ==================================================
+
+export function validateHistoricalDataset(candles = []) {
+  if (!Array.isArray(candles)) {
+    return {
+      status: "INVALID",
+      total: 0,
+      valid: 0,
+      invalid: 0,
+      warnings: ["Input must be an array."],
+      errors: ["Input must be an array."]
+    };
+  }
+
+  const warnings = [];
+  const errors = [];
+  const invalidIndexes = [];
+  const missingDateIndexes = [];
+  const duplicateDateIndexes = [];
+  const invalidDateIndexes = [];
+  const outOfOrderIndexes = [];
+
+  const seenDates = new Set();
+  let previousTimestamp = null;
+
+  candles.forEach((candle, index) => {
+    if (!isValidCandle(candle)) {
+      invalidIndexes.push(index);
+      errors.push(`Invalid OHLCV values at index ${index}.`);
+    }
+
+    if (!candle || typeof candle !== "object") return;
+
+    if (candle.date == null || candle.date === "") {
+      missingDateIndexes.push(index);
+      return;
+    }
+
+    const timestamp = Date.parse(candle.date);
+
+    if (!Number.isFinite(timestamp)) {
+      invalidDateIndexes.push(index);
+      warnings.push(`Unparseable date at index ${index}.`);
+      return;
+    }
+
+    if (seenDates.has(timestamp)) {
+      duplicateDateIndexes.push(index);
+    }
+
+    seenDates.add(timestamp);
+
+    if (
+      previousTimestamp !== null &&
+      timestamp < previousTimestamp
+    ) {
+      outOfOrderIndexes.push(index);
+    }
+
+    previousTimestamp = timestamp;
+  });
+
+  if (missingDateIndexes.length) {
+    warnings.push("Some candles do not contain dates.");
+  }
+
+  if (duplicateDateIndexes.length) {
+    warnings.push("Duplicate timestamps detected.");
+  }
+
+  if (outOfOrderIndexes.length) {
+    warnings.push("Dates are not in chronological order.");
+  }
+
+  if (candles.length < 30) {
+    warnings.push("Fewer than 30 candles supplied.");
+  }
+
+  if (invalidDateIndexes.length) {
+    warnings.push("Some dates could not be parsed.");
+  }
+
+  const valid = candles.length - invalidIndexes.length;
+
+  return {
+    status: invalidIndexes.length || invalidDateIndexes.length ||
+      duplicateDateIndexes.length || outOfOrderIndexes.length
+      ? "WARNING"
+      : "OK",
+    total: candles.length,
+    valid,
+    invalid: invalidIndexes.length,
+    invalidIndexes: invalidIndexes.slice(0, 50),
+    missingDateIndexes: missingDateIndexes.slice(0, 50),
+    duplicateDateIndexes: duplicateDateIndexes.slice(0, 50),
+    invalidDateIndexes: invalidDateIndexes.slice(0, 50),
+    outOfOrderIndexes: outOfOrderIndexes.slice(0, 50),
+    warnings,
+    errors,
+    qualityPercent: candles.length
+      ? round(valid / candles.length * 100, 2)
+      : 0,
+    disclaimer: "Validation identifies structural issues. It does not verify the authenticity of market data."
+  };
+}
+
+// ==================================================
+// 26. V17 HISTORICAL STATISTICS DASHBOARD
+// ==================================================
+
+export function buildHistoricalStatistics(candles = []) {
+  if (!validCandleArray(candles) || candles.length < 2) {
+    return {
+      status: "INSUFFICIENT_DATA",
+      message: "At least two valid candles are required."
+    };
+  }
+
+  const opens = candles.map(c => Number(c.open));
+  const highs = candles.map(c => Number(c.high));
+  const lows = candles.map(c => Number(c.low));
+  const closes = candles.map(c => Number(c.close));
+  const volumes = candles.map(c => Number(c.volume) || 0);
+
+  const firstClose = closes[0];
+  const lastClose = closes[closes.length - 1];
+
+  const highest = Math.max(...highs);
+  const lowest = Math.min(...lows);
+
+  const returns = closes.slice(1).map((close, index) => {
+    const previous = closes[index];
+    return previous > 0
+      ? (close - previous) / previous * 100
+      : 0;
+  });
+
+  const averageReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
+
+  const returnVariance = returns.reduce(
+    (sum, value) => sum + Math.pow(value - averageReturn, 2),
+    0
+  ) / returns.length;
+
+  const averageVolume = volumes.reduce((a, b) => a + b, 0) / volumes.length;
+
+  const positiveReturns = returns.filter(value => value > 0).length;
+  const negativeReturns = returns.filter(value => value < 0).length;
+
+  const rangePercent = lowest > 0
+    ? (highest - lowest) / lowest * 100
+    : null;
+
+  const changePercent = firstClose > 0
+    ? (lastClose - firstClose) / firstClose * 100
+    : null;
+
+  return {
+    status: "OK",
+    candleCount: candles.length,
+    firstClose,
+    lastClose,
+    highest,
+    lowest,
+    absoluteRange: highest - lowest,
+    rangePercent: rangePercent === null ? null : round(rangePercent, 4),
+    historicalChangePercent: changePercent === null ? null : round(changePercent, 4),
+    averageReturn: round(averageReturn, 6),
+    returnVolatility: round(Math.sqrt(returnVariance), 6),
+    averageVolume: round(averageVolume, 2),
+    totalVolume: volumes.reduce((a, b) => a + b, 0),
+    positiveReturnCount: positiveReturns,
+    negativeReturnCount: negativeReturns,
+    flatReturnCount: returns.length - positiveReturns - negativeReturns,
+    positiveReturnPercent: round(positiveReturns / returns.length * 100, 2),
+    negativeReturnPercent: round(negativeReturns / returns.length * 100, 2),
+    averageCandleRange: round(
+      highs.reduce((sum, high, index) => sum + high - lows[index], 0) / candles.length,
+      4
+    ),
+    dataQuality: analyzeDataQuality(candles),
+    disclaimer: "Descriptive statistics of the supplied historical sample only. Not a forecast."
+  };
+}
+
+// ==================================================
+// 27. ENGINE INFORMATION
 // ==================================================
 
 export function getEngineInfo() {
   return {
     name: "TRADEINTEL AI",
-    version: "V15",
+    version: "V17",
     mode: "EDUCATIONAL HISTORICAL STUDY",
     liveData: false,
     brokerConnection: false,
@@ -1010,7 +1483,13 @@ export function getEngineInfo() {
       "Multi-Timeframe Comparison",
       "Historical Pattern Comparison",
       "Performance Metrics",
-      "Historical Range Study"
+      "Historical Range Study",
+      "Rolling Volatility Analysis",
+      "Historical Drawdown Analysis",
+      "Trend Efficiency Measurement",
+      "Historical Volume Analysis",
+      "Advanced Dataset Validation",
+      "Historical Statistics Dashboard"
     ],
     disclaimer:
       "No live market data, trading signals, investment advice, or order execution."
