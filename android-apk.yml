@@ -45,6 +45,9 @@ jobs:
       - name: Test Pattern Engine
         run: npm run test:patterns
 
+      - name: Test V18 Provider Adapter
+        run: npm run test:provider
+
       - name: Build Web App
         run: npm run build
 
