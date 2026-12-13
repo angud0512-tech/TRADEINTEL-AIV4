@@ -491,6 +491,13 @@ function App() {
 
     event.target.value = "";
 
+    // Clear previously imported data before validating a new file.
+    // This prevents stale historical candles from remaining active
+    // when the newly selected CSV is invalid or cannot be read.
+    setHistorical([]);
+    setMode("DEMO");
+    setUploadResult(null);
+
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setUploadResult({
         status: "INVALID",
