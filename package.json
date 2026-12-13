@@ -1,4 +1,3 @@
-
 {
   "name": "tradeintel-ai-v5",
   "version": "5.0.0",
@@ -10,7 +9,8 @@
     "preview": "vite preview",
     "test:engine": "node src/data/marketEngine.test.js",
     "test:csv": "node src/data/csvHistory.test.js",
-    "test:patterns": "node src/data/patternEngine.test.js"
+    "test:patterns": "node src/data/patternEngine.test.js",
+    "test": "npm run test:engine && npm run test:csv && npm run test:patterns"
   },
   "dependencies": {
     "react": "19.0.0",

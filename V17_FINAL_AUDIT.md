@@ -1,26 +1,27 @@
 # TRADEINTEL AI V17 — Final Technical Audit
 
 ## Scope
-This project is an educational historical/synthetic market-data analysis application.
-It does not provide live market data, trading signals, broker connectivity, or order execution.
+Educational historical/synthetic market-data analysis only. No live market feed, broker connection, trading signals, or order execution.
 
-## Changes in this audit package
-- Corrected rolling volume comparison to use the previous full `period` candles, excluding the current candle from its baseline.
-- Preserved known-volume totals and missing/zero-volume counts when the latest volume is unavailable; partial data is explicitly reported as `PARTIAL`.
-- Corrected Data Caution so a clean dataset reports `cautionCount: 0` and an empty `reasons` array.
-- Improved the Data Caution UI's no-warning message.
-- Tightened CSV validation for impossible ISO calendar dates such as `2026-02-30`.
-- Added regression tests for these cases.
-- Updated package metadata and browser title to V17.
+## Audit findings and corrections
+- Main application imports the active engines from `src/data/` and the active stylesheet from `src/style.css`.
+- Removed unused duplicate legacy files: `src/marketEngine.js`, `src/marketEngine.test.js`, root `style.css`, and `src/src/style.css`.
+- Added a single `npm test` command to run all three active test suites.
+- Retained the CSV stale-data reset behavior in `src/main.jsx`.
+- Retained strict CSV validation, including impossible ISO calendar date and invalid clock-time rejection.
+- Retained timestamp-based historical timeframe aggregation and minimum-candle safeguards in the active market engine.
 
-## Automated test results
-- Market Engine: 64 passed, 0 failed.
-- CSV History: 22 passed, 0 failed.
+## Automated tests (run from this source package)
+- Market Engine: 66 passed, 0 failed.
+- CSV History: 25 passed, 0 failed.
 - Pattern Engine: 20 passed, 0 failed.
-- Total: 106 passed, 0 failed.
+- Total: 111 passed, 0 failed.
+
+## Build verification
+The supplied project archive does not contain installed dependencies or `package-lock.json`, and a local dependency install could not complete in this environment. The user separately reported the latest GitHub Actions workflow as Green. Treat that CI result as the Android/Web build verification for the uploaded revision; rerun CI after committing this audit package.
 
 ## Known limitations
-- The Multi-Timeframe Comparison intentionally uses clearly labelled synthetic demo samples. Imported CSV data is not resampled into other timeframes.
-- Instrument and timeframe selectors describe the dashboard selection; they do not transform imported CSV candles.
-- The displayed performance, pattern, volatility, and indicator values are descriptive statistics of the supplied sample only. They are not predictive accuracy or trading results.
-- A complete Vite/Android rebuild was not verified in this audit environment because dependency installation did not finish. Run the repository GitHub Actions workflow after uploading this package to verify the web build and APK build.
+- Imported CSV is not resampled into finer timeframes; selector changes do not transform the imported dataset.
+- MTF comparisons require at least two eligible timeframe analyses and sufficient candles.
+- Demo data is synthetic. Historical indicators, pattern comparisons, and performance statistics describe only the supplied sample; they are not predictive accuracy or actual strategy/account results.
+- Reproducible dependency installation still requires generating and committing `package-lock.json` from a network-enabled npm environment, then switching CI to `npm ci`.
