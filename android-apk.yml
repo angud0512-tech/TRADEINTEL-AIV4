@@ -36,17 +36,8 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
-      - name: Test Market Engine
-        run: npm run test:engine
-
-      - name: Test CSV History
-        run: npm run test:csv
-
-      - name: Test Pattern Engine
-        run: npm run test:patterns
-
-      - name: Test V18 Provider Adapter
-        run: npm run test:provider
+      - name: Run All Test Suites
+        run: npm test
 
       - name: Build Web App
         run: npm run build
