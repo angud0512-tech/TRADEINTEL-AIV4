@@ -796,3 +796,12 @@ footer b {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* V19 educational study journal */
+.v19-journal-form { display: grid; gap: 10px; margin: 14px 0 20px; }
+.v19-journal-form label { font-weight: 600; }
+.v19-journal-form textarea { width: 100%; min-height: 88px; padding: 12px; border: 1px solid var(--border, #cbd5e1); border-radius: 10px; font: inherit; resize: vertical; }
+.v19-journal-form button:disabled { opacity: .55; cursor: not-allowed; }
+.v19-journal-list { display: grid; gap: 10px; }
+.v19-journal-list .journal-item { padding: 12px; border: 1px solid var(--border, #cbd5e1); border-radius: 10px; }

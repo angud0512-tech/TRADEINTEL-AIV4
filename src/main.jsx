@@ -67,8 +67,9 @@ const tabs = [
   "Historical Study",
   "Paper Trading",
   "Intelligence",
-  "V18 Beta Analytics",
-  "Patterns"
+  "V19 Beta Analytics",
+  "Patterns",
+  "V19 Intelligence"
 ];
 
 const modules = [
@@ -93,8 +94,14 @@ const modules = [
   "Historical Drawdown Analysis",
   "Trend Efficiency Analysis",
   "Historical Volume Intelligence",
-  "Dataset Validation V18",
-  "Historical Statistics Builder"
+  "Dataset Validation V19",
+  "Historical Statistics Builder",
+  "Market Breadth Intelligence",
+  "Sector Rotation Analysis",
+  "Options Data Study",
+  "Multi-Timeframe Intelligence",
+  "Strategy Research Lab",
+  "Trade Journal Intelligence"
 ];
 
 // ==================================================
@@ -252,6 +259,38 @@ function App() {
   const [activeTab, setActiveTab] = useState("Overview");
   const [isReadingCSV, setIsReadingCSV] = useState(false);
   const [demoTick, setDemoTick] = useState(0);
+  const [journalText, setJournalText] = useState("");
+  const [journalEntries, setJournalEntries] = useState(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem("tradeintel.ai.v19.study-journal.v1");
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 100) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem(
+        "tradeintel.ai.v19.study-journal.v1",
+        JSON.stringify(journalEntries.slice(0, 100))
+      );
+    } catch {
+      // Journal remains usable in memory if local storage is unavailable.
+    }
+  }, [journalEntries]);
+
+  function saveJournalObservation(event) {
+    event.preventDefault();
+    const note = journalText.trim();
+    if (!note) return;
+    setJournalEntries(current => [
+      { id: `${Date.now()}-${current.length}`, createdAt: new Date().toISOString(), instrument, timeframe, source, note },
+      ...current
+    ].slice(0, 100));
+    setJournalText("");
+  }
 
   // Clearly labelled simulated ticker: this is NOT an exchange feed.
   useEffect(() => {
@@ -380,7 +419,7 @@ function App() {
   }, [candles]);
 
   // ==================================================
-  // 10. V18 BETA HISTORICAL ANALYTICS
+  // 10. V19 BETA HISTORICAL ANALYTICS
   // ==================================================
 
   const rollingVolatility = useMemo(
@@ -658,7 +697,7 @@ function App() {
         </div>
 
         <span className="demo-pill">
-          EDUCATIONAL V18 BETA
+          EDUCATIONAL V19 BETA
         </span>
       </header>
 
@@ -1356,13 +1395,13 @@ function App() {
         )}
 
         {/* ==================================================
-            V18 BETA ANALYTICS
+            V19 BETA ANALYTICS
         ================================================== */}
 
-        {activeTab === "V18 Beta Analytics" && (
+        {activeTab === "V19 Beta Analytics" && (
           <>
 
-            <Section title="V18 Rolling Volatility Analysis">
+            <Section title="V19 Rolling Volatility Analysis">
 
               <div className="metric-grid">
 
@@ -1518,7 +1557,7 @@ function App() {
 
             </Section>
 
-            <Section title="V18 Dataset Validation">
+            <Section title="V19 Dataset Validation">
 
               <div className="metric-grid">
 
@@ -1735,7 +1774,7 @@ function App() {
 
             </Section>
 
-            <Section title="V18 Engine Information">
+            <Section title="V19 Engine Information">
 
               <div className="metric-grid">
 
@@ -1926,13 +1965,83 @@ function App() {
           </Section>
         )}
 
+        {activeTab === "V19 Intelligence" && (
+          <>
+            <Section title="24. Market Breadth Intelligence">
+              <div className="metric-grid">
+                <Metric label="Status" value="DATA REQUIRED" note="Constituent-level advances/declines not present in OHLCV index CSV" />
+                <Metric label="Current Dataset" value={source} />
+              </div>
+              <p className="tiny muted">This module is ready for a separate breadth dataset. It will not infer market breadth from a single index candle series.</p>
+            </Section>
+
+            <Section title="25. Sector Rotation Analysis">
+              <div className="metric-grid">
+                <Metric label="Status" value="DATA REQUIRED" note="Multiple sector time series are required" />
+                <Metric label="Sector Series" value="0 supplied" />
+              </div>
+              <p className="tiny muted">Sector comparisons remain unavailable until historical sector datasets are imported. No sector leadership is fabricated.</p>
+            </Section>
+
+            <Section title="26. Options Data Study">
+              <div className="metric-grid">
+                <Metric label="Status" value="OPTIONS DATA NOT SUPPLIED" />
+                <Metric label="Available Fields" value="OHLCV only" />
+                <Metric label="Study Scope" value="Educational" />
+              </div>
+              <p className="tiny muted">The current CSV contains no option-chain, expiry, strike, implied-volatility or Greeks fields. This panel explains the data limitation and does not generate option recommendations.</p>
+            </Section>
+
+            <Section title="27. Multi-Timeframe Intelligence">
+              <div className="metric-grid">
+                <Metric label="Status" value="SINGLE SOURCE INTERVAL" />
+                <Metric label="Selected Label" value={timeframe} />
+                <Metric label="Actual CSV Interval" value="Not identified" />
+                <Metric label="Comparison" value="INSUFFICIENT DATA" />
+              </div>
+              <p className="tiny muted">Changing the timeframe selector does not resample imported candles. A valid comparison requires separately identified historical intervals.</p>
+            </Section>
+
+            <Section title="28. Strategy Research Lab">
+              <div className="metric-grid">
+                <Metric label="Status" value="RESEARCH ONLY" />
+                <Metric label="Historical Samples" value={Math.max(0, candles.length - 1)} />
+                <Metric label="Execution" value="DISABLED" />
+                <Metric label="Recommendations" value="NONE" />
+              </div>
+              <p className="tiny muted">This is a research workspace for inspecting historical dataset quality and sample behaviour. Strategy rules, actionable entries/exits, predictive claims and order simulation are intentionally not provided.</p>
+            </Section>
+
+            <Section title="29. Trade Journal Intelligence — Study Notes">
+              <p className="tiny muted">Record educational observations about the selected historical dataset. Notes are stored locally on this device; no orders or broker activity are recorded.</p>
+              <form className="v19-journal-form" onSubmit={saveJournalObservation}>
+                <label htmlFor="v19-journal-note">Historical observation</label>
+                <textarea id="v19-journal-note" rows="3" maxLength="1000" value={journalText} onChange={event => setJournalText(event.target.value)} placeholder="Write a neutral observation about the dataset..." />
+                <button className="primary-btn" type="submit" disabled={!journalText.trim()}>Save Observation</button>
+              </form>
+              <div className="v19-journal-list">
+                <strong>Saved observations: {journalEntries.length}</strong>
+                {journalEntries.length === 0 ? (
+                  <EmptyState message="No study notes saved yet." />
+                ) : journalEntries.map(entry => (
+                  <article className="journal-item" key={entry.id}>
+                    <strong>{entry.instrument} · {entry.timeframe} · {entry.source}</strong>
+                    <p>{entry.note}</p>
+                    <small>{new Date(entry.createdAt).toLocaleString()}</small>
+                  </article>
+                ))}
+              </div>
+            </Section>
+          </>
+        )}
+
         {/* ==================================================
             MODULE DIRECTORY
         ================================================== */}
 
         <div className="module-groups">
 
-          <Section title="V18 Intelligence Modules">
+          <Section title="V19 Intelligence Modules">
 
             <div className="module-list">
 
@@ -1961,7 +2070,7 @@ function App() {
         {/* FOOTER */}
 
         <footer>
-          <b>TRADEINTEL AI V18 BETA</b>
+          <b>TRADEINTEL AI V19 BETA</b>
 
           <span>
             Advanced Historical Market Intelligence Platform
