@@ -1961,7 +1961,7 @@ export function buildHistoricalStatistics(candles = []) {
 export function getEngineInfo() {
   return {
     name: "TRADEINTEL AI",
-    version: "V17",
+    version: "V18 BETA",
     mode: "EDUCATIONAL HISTORICAL STUDY",
     liveData: false,
     brokerConnection: false,
