@@ -240,6 +240,7 @@ function App() {
   const [isReadingCSV, setIsReadingCSV] = useState(false);
 
   const csvInputRef = useRef(null);
+  const csvReaderRef = useRef(null);
 
   // ==================================================
   // 5. DATA SOURCE
@@ -488,7 +489,7 @@ function App() {
   function handleCSVUpload(event) {
     const file = event.target.files?.[0];
 
-    if (!file) return;
+    if (!file || isReadingCSV) return;
 
     event.target.value = "";
 
@@ -507,13 +508,13 @@ function App() {
       return;
     }
 
-    if (isReadingCSV) return;
-
     setIsReadingCSV(true);
 
     const reader = new FileReader();
+    csvReaderRef.current = reader;
 
     reader.onload = () => {
+      if (csvReaderRef.current !== reader) return;
       try {
         const csvText = String(reader.result || "");
 
@@ -539,11 +540,16 @@ function App() {
           message: error.message || "CSV processing failed."
         });
       } finally {
-        setIsReadingCSV(false);
+        if (csvReaderRef.current === reader) {
+          csvReaderRef.current = null;
+          setIsReadingCSV(false);
+        }
       }
     };
 
     reader.onerror = () => {
+      if (csvReaderRef.current !== reader) return;
+      csvReaderRef.current = null;
       setUploadResult({
         status: "INVALID",
         message: "Unable to read the selected file."
@@ -553,6 +559,8 @@ function App() {
     };
 
     reader.onabort = () => {
+      if (csvReaderRef.current !== reader) return;
+      csvReaderRef.current = null;
       setUploadResult({
         status: "INVALID",
         message: "CSV file reading was cancelled."
@@ -578,6 +586,12 @@ function App() {
   // ==================================================
 
   function useDemoData() {
+    const activeReader = csvReaderRef.current;
+    csvReaderRef.current = null;
+    if (activeReader && activeReader.readyState === FileReader.LOADING) {
+      activeReader.abort();
+    }
+
     setMode("DEMO");
     setHistorical([]);
     setUploadResult(null);
@@ -706,8 +720,10 @@ function App() {
           {isHistoricalMode && (
             <p className="tiny muted">
               Imported CSV data is not resampled when the instrument
-              or timeframe selector changes. These selectors only
-              describe the current dashboard selection.
+              or timeframe selector changes. CSV files do not identify
+              the instrument automatically, so the instrument and timeframe
+              selectors are display labels only; they do not change the
+              imported candles or their actual source interval.
             </p>
           )}
 
