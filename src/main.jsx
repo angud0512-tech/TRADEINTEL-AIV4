@@ -81,6 +81,7 @@ const modules = [
   "Bollinger Bands",
   "RSI & MACD Analysis",
   "VWAP & EMA Analysis",
+  "Indicator Observations",
   "Historical Range Study",
   "Chart Pattern Recognition",
   "CSV Data Validation",
