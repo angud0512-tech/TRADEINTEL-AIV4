@@ -63,7 +63,7 @@ const tabs = [
   "Overview",
   "Historical Study",
   "Intelligence",
-  "V17 Analytics",
+  "V18 Beta Analytics",
   "Patterns"
 ];
 
@@ -88,7 +88,7 @@ const modules = [
   "Historical Drawdown Analysis",
   "Trend Efficiency Analysis",
   "Historical Volume Intelligence",
-  "Dataset Validation V17",
+  "Dataset Validation V18",
   "Historical Statistics Builder"
 ];
 
@@ -353,7 +353,7 @@ function App() {
   }, [candles]);
 
   // ==================================================
-  // 10. V17 HISTORICAL ANALYTICS
+  // 10. V18 BETA HISTORICAL ANALYTICS
   // ==================================================
 
   const rollingVolatility = useMemo(
@@ -604,7 +604,7 @@ function App() {
         </div>
 
         <span className="demo-pill">
-          EDUCATIONAL V17
+          EDUCATIONAL V18 BETA
         </span>
       </header>
 
@@ -1300,13 +1300,13 @@ function App() {
         )}
 
         {/* ==================================================
-            V17 ANALYTICS
+            V18 BETA ANALYTICS
         ================================================== */}
 
-        {activeTab === "V17 Analytics" && (
+        {activeTab === "V18 Beta Analytics" && (
           <>
 
-            <Section title="V17 Rolling Volatility Analysis">
+            <Section title="V18 Rolling Volatility Analysis">
 
               <div className="metric-grid">
 
@@ -1462,7 +1462,7 @@ function App() {
 
             </Section>
 
-            <Section title="V17 Dataset Validation">
+            <Section title="V18 Dataset Validation">
 
               <div className="metric-grid">
 
@@ -1679,7 +1679,7 @@ function App() {
 
             </Section>
 
-            <Section title="V17 Engine Information">
+            <Section title="V18 Engine Information">
 
               <div className="metric-grid">
 
@@ -1833,7 +1833,7 @@ function App() {
 
         <div className="module-groups">
 
-          <Section title="V17 Intelligence Modules">
+          <Section title="V18 Intelligence Modules">
 
             <div className="module-list">
 
@@ -1862,7 +1862,7 @@ function App() {
         {/* FOOTER */}
 
         <footer>
-          <b>TRADEINTEL AI V17</b>
+          <b>TRADEINTEL AI V18 BETA</b>
 
           <span>
             Advanced Historical Market Intelligence Platform
