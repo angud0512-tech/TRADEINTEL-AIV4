@@ -1,4 +1,4 @@
-// TRADEINTEL AI V17
+// TRADEINTEL AI V18 BETA
 // Market Engine Test Suite
 // Educational / Historical Data Only
 
@@ -386,7 +386,7 @@ test("Historical range analysis", () => {
 test("Engine information", () => {
   const result = getEngineInfo();
 
-  assertEqual(result.version, "V17", "Engine version");
+  assertEqual(result.version, "V18 BETA", "Engine version");
   assertEqual(result.liveData, false, "Live data must remain disabled");
   assertEqual(
     result.brokerConnection,
@@ -401,7 +401,7 @@ test("Engine information", () => {
 });
 
 // ==========================================
-// V17 ADVANCED HISTORICAL TESTS
+// V18 BETA HISTORICAL TESTS
 // ==========================================
 
 test("Rolling volatility calculation", () => {
@@ -611,7 +611,7 @@ test("Historical statistics insufficient data", () => {
 
 console.log("");
 console.log("==================================");
-console.log("TRADEINTEL AI V17 TEST REPORT");
+console.log("TRADEINTEL AI V18 BETA TEST REPORT");
 console.log("==================================");
 console.log("TOTAL TESTS:", passed + failed);
 console.log("PASSED:", passed);
@@ -623,4 +623,4 @@ if (failed > 0) {
 }
 
 console.log("ALL TESTS PASSED");
-console.log("V17 ENGINE TEST COMPLETED");
+console.log("V18 BETA ENGINE TEST COMPLETED");

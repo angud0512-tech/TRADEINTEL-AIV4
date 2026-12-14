@@ -36,7 +36,7 @@ jobs:
       - name: Install Dependencies
         run: npm install
 
-      - name: Run All Test Suites
+      - name: Run All Tests
         run: npm test
 
       - name: Build Web App
