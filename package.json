@@ -1,6 +1,6 @@
 {
   "name": "tradeintel-ai",
-  "version": "18.0.0-beta.1",
+  "version": "19.0.0-beta.1",
   "private": true,
   "type": "module",
   "scripts": {
