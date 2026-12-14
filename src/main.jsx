@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState, useRef } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
@@ -27,6 +27,7 @@ import {
 } from "./data/marketEngine.js";
 
 import { parseHistoricalCSV } from "./data/csvHistory.js";
+import { loadHistoricalCandles, saveHistoricalCandles, clearHistoricalCandles } from "./data/historicalStorage.js";
 import { detectCandlePatterns } from "./data/patternEngine.js";
 import HistoricalChart from "./HistoricalChart.jsx";
 
@@ -61,7 +62,10 @@ const timeframeMinutes = {
 
 const tabs = [
   "Overview",
+  "Live Dashboard",
+  "Market Intelligence",
   "Historical Study",
+  "Paper Trading",
   "Intelligence",
   "V18 Beta Analytics",
   "Patterns"
@@ -231,13 +235,34 @@ function buildDemoCandles(instrument, timeframe) {
 // ==================================================
 
 function App() {
+  const [restoredCSV] = useState(() => loadHistoricalCandles());
   const [instrument, setInstrument] = useState("NIFTY");
   const [timeframe, setTimeframe] = useState("5m");
-  const [mode, setMode] = useState("DEMO");
-  const [historical, setHistorical] = useState([]);
-  const [uploadResult, setUploadResult] = useState(null);
+  const [mode, setMode] = useState(restoredCSV ? "HISTORICAL" : "DEMO");
+  const [historical, setHistorical] = useState(() => restoredCSV?.candles || []);
+  const [uploadResult, setUploadResult] = useState(() => restoredCSV ? ({
+    status: "OK",
+    totalRows: restoredCSV.candles.length,
+    validRows: restoredCSV.candles.length,
+    invalidRows: 0,
+    errorCount: 0,
+    errors: [],
+    message: "Previously imported CSV restored from this device."
+  }) : null);
   const [activeTab, setActiveTab] = useState("Overview");
   const [isReadingCSV, setIsReadingCSV] = useState(false);
+  const [demoTick, setDemoTick] = useState(0);
+
+  // Clearly labelled simulated ticker: this is NOT an exchange feed.
+  useEffect(() => {
+    const timer = setInterval(() => setDemoTick(value => value + 1), 2000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const simulatedPrice = useMemo(() => {
+    const base = { NIFTY: 24000, BANKNIFTY: 52000, FINNIFTY: 25000, MIDCPNIFTY: 13000 }[instrument];
+    return base + Math.sin(demoTick * 0.7) * 18 + Math.cos(demoTick * 0.23) * 9;
+  }, [demoTick, instrument]);
 
   const csvInputRef = useRef(null);
   const csvReaderRef = useRef(null);
@@ -499,6 +524,7 @@ function App() {
     setHistorical([]);
     setMode("DEMO");
     setUploadResult(null);
+    clearHistoricalCandles();
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
       setUploadResult({
@@ -530,9 +556,21 @@ function App() {
           result.status === "OK" &&
           result.candles?.length
         ) {
+          const persistence = saveHistoricalCandles(result.candles);
           setHistorical(result.candles);
           setMode("HISTORICAL");
           setActiveTab("Historical Study");
+          if (!persistence.ok) {
+            setUploadResult({
+              ...result,
+              message: `${result.message || "CSV validation successful."} CSV is loaded for this session, but device storage was unavailable; it may not remain after restart.`
+            });
+          } else {
+            setUploadResult({
+              ...result,
+              message: `${result.message || "CSV validation successful."} CSV saved on this device for the next app launch.`
+            });
+          }
         }
       } catch (error) {
         setUploadResult({
@@ -595,6 +633,7 @@ function App() {
     setMode("DEMO");
     setHistorical([]);
     setUploadResult(null);
+    clearHistoricalCandles();
     setIsReadingCSV(false);
   }
 
@@ -1842,6 +1881,49 @@ function App() {
             <HistoricalChart candles={candles} />
 
           </>
+        )}
+
+        {activeTab === "Live Dashboard" && (
+          <Section title="Live Market Dashboard — SIMULATED ONLY">
+            <div className="notice">
+              SIMULATED DEMO TICKER. Values change automatically for interface testing. This is not current NSE/BSE data and must not be used for trading.
+            </div>
+            <div className="metric-grid">
+              <Metric label={`${instrument} Demo Price`} value={formatNumber(simulatedPrice)} note="Synthetic value — not exchange data" />
+              <Metric label="Demo Change" value={formatNumber(Math.sin(demoTick * 0.7) * 18, 2)} note="Artificial movement" />
+              <Metric label="Update Counter" value={demoTick} note="One update every 2 seconds" />
+              <Metric label="Data Provider" value="SIMULATOR" note="No exchange connection" />
+            </div>
+            <p className="tiny muted">A real market-data connection is not configured in this build. The dashboard intentionally identifies simulated values.</p>
+          </Section>
+        )}
+
+        {activeTab === "Market Intelligence" && (
+          <>
+            <Section title="Market Data Intelligence — Educational">
+              <div className="metric-grid">
+                <Metric label="Dataset Source" value={source} />
+                <Metric label="Data Quality" value={dataQuality?.score != null ? `${formatNumber(dataQuality.score, 0)}%` : "See validation"} />
+                <Metric label="Observed Trend" value={analysis?.market?.trend || "N/A"} note="Historical/demo observation only" />
+                <Metric label="Regime" value={regime?.label || regime?.regime || "N/A"} />
+              </div>
+              <p className="tiny muted">This panel describes the selected synthetic or imported historical dataset. It does not generate live trading instructions.</p>
+            </Section>
+            <HistoricalChart candles={candles} />
+          </>
+        )}
+
+        {activeTab === "Paper Trading" && (
+          <Section title="Paper Trading Simulation">
+            <div className="notice">Practice environment only. No broker account, real funds, orders, or exchange execution are connected.</div>
+            <div className="metric-grid">
+              <Metric label="Practice Balance" value="₹100,000" note="Illustrative starting balance" />
+              <Metric label="Execution Mode" value="DISABLED" note="No orders are submitted" />
+              <Metric label="Market Data" value="DEMO / HISTORICAL" />
+              <Metric label="Purpose" value="Learning" note="Review concepts and record observations" />
+            </div>
+            <p className="muted">Use this section to study how a hypothetical portfolio ledger works. Live orders and actionable buy/sell prompts are not available.</p>
+          </Section>
         )}
 
         {/* ==================================================
