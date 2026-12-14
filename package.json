@@ -10,8 +10,9 @@
     "test:engine": "node src/data/marketEngine.test.js",
     "test:csv": "node src/data/csvHistory.test.js",
     "test:patterns": "node src/data/patternEngine.test.js",
-    "test": "npm run test:engine && npm run test:csv && npm run test:patterns && npm run test:provider",
-    "test:provider": "node src/data/providerAdapter.test.js"
+    "test": "npm run test:engine && npm run test:csv && npm run test:patterns && npm run test:provider && npm run test:storage",
+    "test:provider": "node src/data/providerAdapter.test.js",
+    "test:storage": "node src/data/historicalStorage.test.js"
   },
   "dependencies": {
     "react": "19.0.0",
