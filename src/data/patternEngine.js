@@ -1,5 +1,5 @@
 
-// TRADEINTEL AI V16
+// TRADEINTEL AI V18 BETA
 // Historical Candlestick Pattern Recognition
 // Educational / Historical Data Only
 
