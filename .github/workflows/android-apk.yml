@@ -1,4 +1,3 @@
-
 name: TRADEINTEL AI Android Build
 
 on:
@@ -10,9 +9,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: Get Source Code
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -29,32 +29,25 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Components
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK components
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Install Dependencies
-        run: npm install
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
-      - name: Test Market Engine
-        run: npm run test:engine
+      - name: Run all automated tests
+        run: npm test
 
-      - name: Test CSV History
-        run: npm run test:csv
-
-      - name: Test Pattern Engine
-        run: npm run test:patterns
-
-      - name: Build Web App
+      - name: Build web application
         run: npm run build
 
-      - name: Add Android Platform
+      - name: Add Android platform
         run: npx cap add android
 
-      - name: Sync Android
+      - name: Sync Android project
         run: npx cap sync android
 
-      - name: Build APK
+      - name: Build debug APK
         run: |
           cd android
           chmod +x gradlew
@@ -63,5 +56,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TRADEINTEL-AI-APK
+          name: TRADEINTEL-AI-V18-BETA-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
