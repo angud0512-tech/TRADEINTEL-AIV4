@@ -1799,11 +1799,20 @@ function App() {
                 />
 
                 <Metric
-                  label="Engine Modules"
+                  label="Core Engine Components"
                   value={engineInfo.modules?.length ?? 0}
                 />
 
+                <Metric
+                  label="Intelligence Directory Modules"
+                  value={modules.length}
+                />
+
               </div>
+
+              <p className="tiny muted">
+                Core engine components and intelligence-directory modules are separate catalogues.
+              </p>
 
               <p className="muted">
                 {engineInfo.disclaimer}

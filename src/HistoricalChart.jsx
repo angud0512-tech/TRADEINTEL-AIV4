@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from "react";
 
 // ==================================================
-// HISTORICAL CHART V18 BETA
+// HISTORICAL CHART V19 BETA
 // Educational / Historical / Synthetic Data Only
 // ==================================================
 
@@ -250,7 +250,7 @@ export default function HistoricalChart({ candles = [] }) {
   if (data.length < 2) {
     return (
       <section className="panel historical-chart">
-        <h2>V18 Beta Historical Chart</h2>
+        <h2>V19 Beta Historical Chart</h2>
         <p className="muted">
           At least 2 valid candles are required to display the chart.
         </p>
@@ -370,7 +370,7 @@ export default function HistoricalChart({ candles = [] }) {
 
       <div className="section-head">
         <div>
-          <h2>V18 Beta Advanced Historical Chart</h2>
+          <h2>V19 Beta Advanced Historical Chart</h2>
           <p className="muted">
             Candlesticks, EMA, session VWAP and volume
           </p>
