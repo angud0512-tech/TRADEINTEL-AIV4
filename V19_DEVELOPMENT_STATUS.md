@@ -1,25 +1,22 @@
 # TRADEINTEL AI V19 BETA — Development Status
 
-## Baseline
-- Source archive integrity: PASS.
-- V18 automated baseline tests: 125/125 PASS before V19 changes.
-- Existing V18 historical CSV, chart, analytics, simulated dashboard and educational paper-study sections retained.
+## V19 cleanup
+- Historical chart headings and engine version display use V19.
+- Engine information reports the 23 core engine components separately from the 29 intelligence-directory modules.
+- The existing local-storage key ending in `v18` is intentionally preserved so previously saved historical CSV data remains readable.
 
-## V19 additions
-24. Market Breadth Intelligence — waits for constituent breadth data; does not infer breadth from one index series.
-25. Sector Rotation Analysis — waits for multiple sector time series.
-26. Options Data Study — clearly reports missing option-chain/expiry/strike/IV/Greeks fields; educational only.
-27. Multi-Timeframe Intelligence — identifies the single-source-interval limitation and does not mislabel selector changes as resampling.
-28. Strategy Research Lab — historical research status only; no actionable entries/exits, predictions, recommendations or execution.
-29. Trade Journal Intelligence — local educational observation notes, capped at 100 entries.
+## Automated verification
+- Engine tests: 66/66 passed.
+- CSV tests: 25/25 passed.
+- Pattern tests: 20/20 passed.
+- Provider-adapter tests: 8/8 passed.
+- Historical-storage tests: 6/6 passed.
+- Total: 125/125 passed.
 
-## Verification status
-- Automated test baseline: 125/125 passed before V19 edits.
-- V19 post-edit tests and production build: pending in this environment.
-- Android APK: not built or verified in this environment.
+## Build verification
+- `npm install --no-audit --no-fund` timed out in this environment before dependencies were installed.
+- Production Vite build: NOT VERIFIED in this environment.
+- Android APK: NOT rebuilt or verified in this environment.
+- Run the GitHub Actions workflow on the updated source to verify the production build and Android debug APK.
 
-## Post-edit checks
-- Automated tests after V19 edits: 125/125 PASS.
-- JSX transpile/parse check: PASS for `src/main.jsx` and `src/HistoricalChart.jsx`.
-- Production build: BLOCKED because dependency installation timed out and `vite` is not installed in this environment (`vite: not found`).
-- Therefore this source ZIP is not yet production-build-verified and no APK is claimed as built.
+This project remains an educational historical-data and paper-study application. It does not provide live trading signals, broker connectivity, or real-order execution.
