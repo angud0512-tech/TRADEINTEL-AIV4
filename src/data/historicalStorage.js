@@ -1,4 +1,4 @@
-// TRADEINTEL AI V18 - Local historical CSV persistence.
+// TRADEINTEL AI V19 - Local historical CSV persistence.
 // Stores only validated historical candles on this device; no network access.
 
 export const HISTORICAL_STORAGE_KEY = "tradeintel.ai.v18.historical-csv.v1";

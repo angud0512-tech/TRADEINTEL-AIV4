@@ -1,4 +1,4 @@
-// TRADEINTEL AI V18 — optional, read-only market data adapter.
+// TRADEINTEL AI V19 — optional, read-only market data adapter.
 // No API keys, network calls, broker access, or order execution belong in this client module.
 
 const REQUIRED_FIELDS = ["timestamp", "open", "high", "low", "close"];

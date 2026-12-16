@@ -1,4 +1,4 @@
-// TRADEINTEL AI V18 BETA
+// TRADEINTEL AI V19 BETA
 // Advanced Historical Market Intelligence Engine
 // Educational / Historical / Synthetic Data Only
 // No live market data, broker connection, trading signals, or order execution.
@@ -1407,7 +1407,7 @@ export function analyzeHistoricalRange(candles = []) {
 }
 
 // ==================================================
-// 21. V18 ROLLING VOLATILITY
+// 21. V19 ROLLING VOLATILITY
 // ==================================================
 
 export function calculateRollingVolatility(candles = [], period = 20) {
@@ -1468,7 +1468,7 @@ export function calculateRollingVolatility(candles = [], period = 20) {
 }
 
 // ==================================================
-// 22. V18 HISTORICAL DRAWDOWN
+// 22. V19 HISTORICAL DRAWDOWN
 // ==================================================
 
 export function analyzeHistoricalDrawdown(candles = []) {
@@ -1558,7 +1558,7 @@ export function analyzeHistoricalDrawdown(candles = []) {
 }
 
 // ==================================================
-// 23. V18 TREND EFFICIENCY
+// 23. V19 TREND EFFICIENCY
 // ==================================================
 
 export function calculateTrendEfficiency(candles = [], period = 20) {
@@ -1635,7 +1635,7 @@ export function calculateTrendEfficiency(candles = [], period = 20) {
 }
 
 // ==================================================
-// 24. V18 HISTORICAL VOLUME ANALYSIS
+// 24. V19 HISTORICAL VOLUME ANALYSIS
 // ==================================================
 
 export function analyzeHistoricalVolume(candles = [], period = 20) {
@@ -1720,7 +1720,7 @@ export function analyzeHistoricalVolume(candles = [], period = 20) {
 }
 
 // ==================================================
-// 25. V18 ADVANCED DATASET VALIDATION
+// 25. V19 ADVANCED DATASET VALIDATION
 // ==================================================
 
 export function validateHistoricalDataset(candles = []) {
@@ -1845,7 +1845,7 @@ export function validateHistoricalDataset(candles = []) {
 }
 
 // ==================================================
-// 26. V18 HISTORICAL STATISTICS DASHBOARD
+// 26. V19 HISTORICAL STATISTICS DASHBOARD
 // ==================================================
 
 export function buildHistoricalStatistics(candles = []) {
@@ -1961,7 +1961,7 @@ export function buildHistoricalStatistics(candles = []) {
 export function getEngineInfo() {
   return {
     name: "TRADEINTEL AI",
-    version: "V18 BETA",
+    version: "V19 BETA",
     mode: "EDUCATIONAL HISTORICAL STUDY",
     liveData: false,
     brokerConnection: false,

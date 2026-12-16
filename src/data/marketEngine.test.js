@@ -386,7 +386,7 @@ test("Historical range analysis", () => {
 test("Engine information", () => {
   const result = getEngineInfo();
 
-  assertEqual(result.version, "V18 BETA", "Engine version");
+  assertEqual(result.version, "V19 BETA", "Engine version");
   assertEqual(result.liveData, false, "Live data must remain disabled");
   assertEqual(
     result.brokerConnection,
@@ -611,7 +611,7 @@ test("Historical statistics insufficient data", () => {
 
 console.log("");
 console.log("==================================");
-console.log("TRADEINTEL AI V18 BETA TEST REPORT");
+console.log("TRADEINTEL AI V19 BETA TEST REPORT");
 console.log("==================================");
 console.log("TOTAL TESTS:", passed + failed);
 console.log("PASSED:", passed);
@@ -623,4 +623,4 @@ if (failed > 0) {
 }
 
 console.log("ALL TESTS PASSED");
-console.log("V18 BETA ENGINE TEST COMPLETED");
+console.log("V19 BETA ENGINE TEST COMPLETED");

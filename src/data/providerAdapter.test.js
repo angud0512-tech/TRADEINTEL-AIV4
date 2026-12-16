@@ -44,5 +44,5 @@ await asyncTest("normalizes provider data without execution capabilities", async
   assert(result.source === "provider" && result.status === "ok" && result.candles.length === 1, "provider data not normalized");
 });
 
-console.log(`\nV18 PROVIDER ADAPTER TEST REPORT\nTOTAL: ${passed + failed}\nPASSED: ${passed}\nFAILED: ${failed}`);
+console.log(`\nV19 PROVIDER ADAPTER TEST REPORT\nTOTAL: ${passed + failed}\nPASSED: ${passed}\nFAILED: ${failed}`);
 if (failed) process.exitCode = 1;
